@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 
-from essais.conftest import CV, OFFRE
-from serveur import apports, collecte, fonds, rythme
+from essais.conftest import CV, OFFRE, encoder
+from serveur import apports, collecte, fonds, priorites, rythme, sens
 from serveur.stockage import Stockage
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
@@ -187,8 +187,9 @@ def fiche(numero, titre="Stage audit interne"):
 
 
 def completer(offre):
-    if offre["url"].endswith("/refus"):
-        raise httpx.HTTPStatusError("", request=None, response=httpx.Response(403))
+    codes = {"refus": 403, "disparue": 404}
+    if code := codes.get(offre["url"].split("/")[-1]):
+        raise httpx.HTTPStatusError("", request=None, response=httpx.Response(code))
     return {cle: valeur for cle, valeur in offre.items() if cle != "plateforme"} | {"description": OFFRE["description"]}
 
 
@@ -196,15 +197,37 @@ def test_le_fonds_suit_les_annonces_publiees(tmp_path, monkeypatch):
     monkeypatch.setattr(collecte, "completer", completer)
     monkeypatch.setattr(collecte, "INTERVALLE", 0)
     depot, recherche = Stockage(tmp_path), {"contrats": ["stage"], "mots": ["audit"]}
-    collecte.collecter(depot, "stagefr", [fiche(1), fiche(2), fiche(3, "Vendeur")], {"stage"}, 60)
+    collecte.collecter(depot, "stagefr", [fiche(1), fiche(2), fiche("3/disparue")], 60)
     assert [offre["titre"] for offre in fonds.proposer(tmp_path, ["stagefr"], recherche, {"Excel": 1}, 9)] == ["Stage audit interne"] * 2
-    collecte.collecter(depot, "stagefr", [fiche(2)], {"stage"}, 60)
+    collecte.collecter(depot, "stagefr", [fiche(2), fiche("4/disparue")], 60)
     assert [offre["url"] for offre in fonds.proposer(tmp_path, ["stagefr"], recherche, {}, 9)] == ["https://exemple.fr/2"]
+
+
+def test_un_releve_tronque_ne_vide_pas_le_fonds(tmp_path, monkeypatch):
+    monkeypatch.setattr(collecte, "completer", completer)
+    monkeypatch.setattr(collecte, "INTERVALLE", 0)
+    depot = Stockage(tmp_path)
+    collecte.collecter(depot, "stagefr", [fiche(rang) for rang in range(6)], 60)
+    collecte.collecter(depot, "stagefr", [fiche(1)], 60)
+    assert depot.lire("fonds", "stagefr")["lues"] == 6
+
+
+def test_les_annonces_proches_des_personnes_sont_lues_d_abord(tmp_path, monkeypatch):
+    lus = []
+    monkeypatch.setattr(collecte, "completer", lambda offre: lus.append(offre["titre"]) or completer(offre))
+    monkeypatch.setattr(collecte, "INTERVALLE", 0)
+    monkeypatch.setattr(sens, "encoder", encoder)
+    depot = Stockage(tmp_path)
+    depot.ecrire("personnes", "camille", "contenu", valeur={"recherche": {"mots": ["audit interne"]}})
+    lignes = [fiche(1, "Vendeur"), fiche(2, "Stage audit interne"), fiche(3, "Boulanger")]
+    assert priorites.ordonner(depot, "stagefr", lignes) == 3
+    collecte.collecter(depot, "stagefr", lignes, 60)
+    assert lus[0] == "Stage audit interne"
 
 
 def test_la_collecte_s_arrete_quand_un_site_refuse(tmp_path, monkeypatch):
     demandes = []
     monkeypatch.setattr(collecte, "completer", lambda offre: demandes.append(offre) or completer(offre))
     monkeypatch.setattr(collecte, "INTERVALLE", 0)
-    collecte.collecter(Stockage(tmp_path), "stagefr", [fiche(f"{rang}/refus") for rang in range(20)], {"stage"}, 60)
+    collecte.collecter(Stockage(tmp_path), "stagefr", [fiche(f"{rang}/refus") for rang in range(20)], 60)
     assert len(demandes) == collecte.REFUS_MAXIMUM

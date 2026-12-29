@@ -72,8 +72,3 @@ def espace(stockage, cle):
         "themes": stockage.lire("themes", defaut=[]),
         "style": lire_style(stockage, cle),
     }
-
-
-def contrats_vises(stockage):
-    contenus = (stockage.lire("personnes", cle, "contenu", defaut={}) for cle in stockage.lister("personnes"))
-    return {"stage", "alternance"}.union(*(contenu.get("recherche", {}).get("contrats", []) for contenu in contenus))

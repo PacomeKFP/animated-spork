@@ -6,7 +6,7 @@ from pathlib import Path
 import modal
 
 DONNEES = "/donnees"
-NUIT = 5 * 3600
+PASSAGE = 55 * 60
 SENS = "ibm-granite/granite-embedding-97m-multilingual-r2"
 FICHIERS = ["tokenizer.json", "onnx/model_quint8_avx2.onnx"]
 PAQUETS = ["fastapi==0.170.3", "python-multipart==0.0.37", "pypdf==7.4.2", "httpx==0.29.0", "cryptography==51.0.1"]
@@ -81,14 +81,22 @@ def collecter(cle):
     return volumes
 
 
-@app.function(image=calcul, cpu=0.125, memory=384, timeout=6 * 3600, max_containers=6, scaledown_window=5, **commun)
-def approfondir(cle, duree=NUIT):
+@app.function(image=calcul, cpu=(0.25, 8), memory=1024, timeout=2400, max_containers=6, scaledown_window=5, **commun)
+def ordonner(cle):
     from serveur.catalogue import lire
-    from serveur.collecte import collecter as derouler
-    from serveur.personnes import contrats_vises
+    from serveur.priorites import ordonner as derouler
 
     stockage = ouvrir()
-    derouler(stockage, cle, lire(stockage.racine / "catalogue", [cle]), contrats_vises(stockage), duree)
+    return derouler(stockage, cle, lire(stockage.racine / "catalogue", [cle]))
+
+
+@app.function(image=calcul, cpu=0.125, memory=384, timeout=59 * 60, max_containers=6, scaledown_window=5, **commun)
+def lire_annonces(cle, duree=PASSAGE):
+    from serveur.catalogue import lire
+    from serveur.collecte import collecter as derouler
+
+    stockage = ouvrir()
+    derouler(stockage, cle, lire(stockage.racine / "catalogue", [cle]), duree)
 
 
 @app.function(image=calcul, timeout=2400, schedule=modal.Cron("0 5 * * *", timezone="Europe/Paris"), **commun)
@@ -104,9 +112,18 @@ def actualiser_catalogue():
     stockage.actualiser()
     stockage.ecrire("volumes", valeur=stockage.lire("volumes", defaut={}) | trouves | {"date": int(time.time())})
     relancer_echues(stockage, preparer.spawn)
-    for cle in cles:
-        if cle not in SANS_FICHE:
-            approfondir.spawn(cle)
+    for cle in set(cles) - SANS_FICHE:
+        ordonner.spawn(cle)
+
+
+@app.function(image=calcul, schedule=modal.Cron("5 * * * *"), **commun)
+def poursuivre_collecte():
+    """Chaque heure, un passage par site : une coupure ne coûte jamais plus que le passage en cours."""
+    from serveur.plateformes import actives
+    from serveur.tri import SANS_FICHE
+
+    for cle in set(actives(ouvrir())[0]) - SANS_FICHE:
+        lire_annonces.spawn(cle)
 
 
 @app.function(image=site, max_containers=1, scaledown_window=120, **commun)

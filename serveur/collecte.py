@@ -1,4 +1,4 @@
-"""Collecte lente : chaque site est lu page par page, puis tenu à jour chaque nuit."""
+"""Collecte lente : chaque site est lu page par page, en commençant par les annonces les plus proches des personnes inscrites."""
 
 import time
 
@@ -6,14 +6,12 @@ import httpx
 
 from serveur.fiches import completer, presenter
 from serveur.fonds import Fonds
-from serveur.tri import nature
 
 INTERVALLE = 1
-ETAPE = 300
+ETAPE = 600
 REFUS_MAXIMUM = 5
 REFUS = {401, 403, 429, 503}
 DISPARUE = {404, 410}
-ORDRE = {"stage": 0, "alternance": 1, "emploi": 2}
 
 
 def lire_une(fonds, ligne):
@@ -24,25 +22,33 @@ def lire_une(fonds, ligne):
         if erreur.response.status_code in DISPARUE:
             fonds.ranger(ligne["url"])
         return erreur.response.status_code not in REFUS
-    except (httpx.HTTPError, ValueError, KeyError, AttributeError):
+    except httpx.HTTPError:
         return True
+    except (ValueError, KeyError, AttributeError):
+        fonds.ranger(ligne["url"])
     return True
 
 
-def collecter(stockage, cle, lignes, contrats, duree):
+def mettre_a_jour(fonds, lignes, notes):
+    """Retire les annonces dépubliées et rend celles qui restent à lire. Un relevé tronqué ne vide jamais le fonds."""
+    publiees, connues = {ligne["url"]: ligne for ligne in lignes}, fonds.connues()
+    if len(publiees) > len(connues) / 2:
+        fonds.retirer(connues - publiees.keys())
+    attente = sorted((ligne for url, ligne in publiees.items() if url not in connues), key=lambda ligne: ligne["date"], reverse=True)
+    return sorted(attente, key=lambda ligne: -notes.get(ligne["url"], 0))
+
+
+def collecter(stockage, cle, lignes, duree):
     fonds = Fonds(stockage, cle)
-    publiees = {ligne["url"]: ligne for ligne in lignes}
-    connues = fonds.connues()
-    fonds.retirer(connues - publiees.keys())
-    recentes = sorted((ligne for url, ligne in publiees.items() if url not in connues), key=lambda ligne: ligne["date"], reverse=True)
-    attente = sorted((ligne for ligne in recentes if cle == "stagefr" or nature(ligne["titre"]) in contrats), key=lambda ligne: ORDRE[nature(ligne["titre"])])
-    fin, refus, rang = time.monotonic() + duree, 0, 0
-    for rang, ligne in enumerate(attente, 1):
+    attente = mettre_a_jour(fonds, lignes, stockage.lire("priorites", cle, defaut={}))
+    fin, refus, lues = time.monotonic() + duree, 0, 0
+    for ligne in attente:
         depart = time.monotonic()
-        refus = 0 if lire_une(fonds, ligne) else refus + 1
         if refus == REFUS_MAXIMUM or depart > fin:
             break
-        if rang % ETAPE == 0:
-            fonds.deposer(len(attente) - rang)
+        refus = 0 if lire_une(fonds, ligne) else refus + 1
+        lues += 1
+        if lues % ETAPE == 0:
+            fonds.deposer(len(attente) - lues)
         time.sleep(max(0, INTERVALLE - (time.monotonic() - depart)))
-    fonds.deposer(len(attente) - rang)
+    fonds.deposer(len(attente) - lues)
