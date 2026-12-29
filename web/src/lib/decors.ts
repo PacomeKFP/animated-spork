@@ -1,4 +1,4 @@
-type Forme = "rond" | "carre" | "doux" | "creux";
+type Forme = "rond" | "carre" | "doux" | "anneau";
 /** Position et taille en pourcentage d'un carré collé au coin haut droit, forme, puis force de la couleur. */
 export type Trace = [x: number, y: number, l: number, h: number, forme?: Forme, force?: number];
 type Decor = { nom: string; opacite: number; traces?: Trace[] };
@@ -33,10 +33,8 @@ export const DECORS: Record<string, Decor> = {
     nom: "Anneaux",
     opacite: 0.35,
     traces: [
-      [38, -52, 114, 114],
-      [44, -46, 102, 102, "creux"],
-      [58, -32, 74, 74, "rond", 0.7],
-      [64, -26, 62, 62, "creux"],
+      [38, -52, 114, 114, "anneau"],
+      [58, -32, 74, 74, "anneau", 0.7],
       [78, -12, 34, 34, "rond", 0.5],
     ],
   },
@@ -98,7 +96,7 @@ export const DECORS: Record<string, Decor> = {
   cadre: { nom: "Cadre", opacite: 1 },
 };
 
-const ARRONDIS: Record<Forme, string> = { rond: "50%", creux: "50%", doux: "28%", carre: "0" };
+const ARRONDIS: Record<Forme, string> = { rond: "50%", anneau: "50%", doux: "28%", carre: "0" };
 
 export function placer([x, y, l, h, forme = "rond", force = 1]: Trace, place: string) {
   const gauche = place.endsWith("gauche") ? 100 - x - l : x;

@@ -3,6 +3,7 @@ import { DECORS, opposer, placer } from "@/lib/decors";
 import type { Style } from "@/lib/styles";
 
 const COTE = 27.7;
+const EPAISSEUR = 1.7;
 
 function Coin({ style, place }: { style: Style; place: string }) {
   const { traces = [], opacite } = DECORS[style.ornement];
@@ -17,7 +18,8 @@ function Coin({ style, place }: { style: Style; place: string }) {
     >
       {traces.map((trace) => {
         const { forme, force, cadre } = placer(trace, place);
-        return <i key={trace.join()} style={{ ...cadre, background: forme === "creux" ? "var(--papier-cv)" : teinter(force) }} />;
+        const peau = forme === "anneau" ? { border: `${EPAISSEUR * style.decorTaille}cqw solid ${teinter(force)}` } : { background: teinter(force) };
+        return <i key={trace.join()} style={{ ...cadre, ...peau }} />;
       })}
     </i>
   );

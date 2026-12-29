@@ -48,12 +48,22 @@ function contour(l: number, h: number, r: number) {
   return `M${r},0h${l - 2 * r}${arc(r, r)}v${h - 2 * r}${arc(-r, r)}h${2 * r - l}${arc(-r, -r)}v${2 * r - h}${arc(r, -r)}z`;
 }
 
-function peindre(page: PDFPage, { outil }: Outils, { debut, fin, marge, derniere }: Tranche, total: number, { x, y, l, h, couleur, rayon = 0 }: Boite) {
+function peindre(
+  page: PDFPage,
+  { outil }: Outils,
+  { debut, fin, marge, derniere }: Tranche,
+  total: number,
+  { x, y, l, h, couleur, rayon = 0, trait = 0 }: Boite,
+) {
   const haut = Math.max(y, debut);
   const bas = Math.min(y + h, fin);
   if (bas <= haut) return;
   const color = encre(outil, couleur);
   const pose = { x: x * ECHELLE, y: PAGE.h - (y - debut + marge) * ECHELLE, scale: ECHELLE };
+  if (trait) {
+    const milieu = { ...pose, x: (x + trait / 2) * ECHELLE, y: pose.y - (trait / 2) * ECHELLE };
+    return page.drawSvgPath(contour(l - trait, h - trait, rayon - trait / 2), { ...milieu, borderColor: color, borderWidth: trait, borderOpacity: couleur[3] });
+  }
   if (rayon > 0.4) return page.drawSvgPath(contour(l, h, rayon), { ...pose, color, opacity: couleur[3] });
   const sommet = y < debut ? 0 : haut - debut + marge;
   const pied = y + h > fin || (derniere && y + h >= total - 2) ? HAUTEUR : bas - debut + marge;

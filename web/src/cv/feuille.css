@@ -210,6 +210,13 @@
   display: none;
 }
 
+/* Le décor se pose au-dessus des fonds colorés et sous le texte, hors de la grille des colonnes. */
+.decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .ornement,
 .ornement i {
   position: absolute;

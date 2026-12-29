@@ -128,7 +128,8 @@
     background: currentcolor;
   }
 
-  &:not([data-ornement="aucun"]) :is(header, .corps, aside) {
+  > :is(header, .corps, aside) > * {
     position: relative;
+    z-index: 1;
   }
 }

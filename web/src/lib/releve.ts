@@ -13,7 +13,7 @@ export type Mot = {
   approche: number;
   couleur: Couleur;
 };
-export type Boite = { x: number; y: number; l: number; h: number; couleur: Couleur; rayon?: number };
+export type Boite = { x: number; y: number; l: number; h: number; couleur: Couleur; rayon?: number; trait?: number };
 export type Image = { x: number; y: number; l: number; h: number; source: string; rayon: number };
 
 const pinceau = document.createElement("canvas").getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
@@ -70,6 +70,8 @@ export function releverMots(feuille: HTMLElement): Mot[] {
 }
 
 function bordures(style: CSSStyleDeclaration, { x, y, l, h }: Omit<Boite, "couleur">): Boite[] {
+  const [trait, rayon] = [nombre(style.borderTopWidth), arrondir(style.borderTopLeftRadius, l, h)];
+  if (trait && rayon > trait && style.borderWidth === style.borderTopWidth) return [{ x, y, l, h, couleur: decoder(style.borderTopColor), rayon, trait }];
   const [haut, droite, bas, gauche] = ["Top", "Right", "Bottom", "Left"].map((cote) => nombre(style.getPropertyValue(`border-${cote}-width`)));
   return [
     { x, y, l, h: haut, couleur: decoder(style.borderTopColor) },
@@ -105,9 +107,11 @@ function soulignes(feuille: HTMLElement, origine: DOMRect): Boite[] {
   });
 }
 
+const COUCHES = [":scope > :is(header, .corps, aside)", ".decor *", "*"];
+
 export function releverBoites(feuille: HTMLElement): Boite[] {
   const origine = feuille.getBoundingClientRect();
-  const boites = [feuille, ...feuille.querySelectorAll("*")].flatMap((element) => {
+  const boites = [...new Set([feuille, ...COUCHES.flatMap((couche) => [...feuille.querySelectorAll(couche)])])].flatMap((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
     const cadre = { x: left - origine.left, y: top - origine.top, l: width, h: height };
     const style = getComputedStyle(element);
