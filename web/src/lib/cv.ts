@@ -1,9 +1,10 @@
 import { estStage, type Offre } from "@/lib/donnees";
 import { BASE, type Style } from "@/lib/styles";
 
+type Vise = Pick<Offre, "famille" | "profil" | "titre_cv" | "cles" | "contrat" | "ordre">;
 type Etape = { titre: string; lieu: string; dates: string };
 type Projet = { titre: string; lignes: string[] };
-type Famille = { nom: string; experiences: Record<string, string[]>; projets: Projet[]; competences: string[] };
+type Famille = { nom: string; profil?: string; experiences: Record<string, string[]>; projets: Projet[]; competences: string[] };
 
 export type Cv = {
   identite: { nom: string; lieu: string; telephone: string; email: string; linkedin: string };
@@ -43,7 +44,7 @@ export function creerSection(id: string, titre: string, forme: Forme, place: Pla
 
 const ranger = (lignes: string[], ordre?: number[]) => (ordre?.length === lignes.length ? ordre.map((rang) => lignes[rang]) : lignes);
 
-function parcours(cv: Cv, offre: Offre) {
+function parcours(cv: Cv, offre: Vise) {
   const famille = cv.familles[offre.famille];
   const experiences = cv.experiences.map(({ cle, poste, lieu, dates }) => ({
     titre: poste,
@@ -59,7 +60,7 @@ function parcours(cv: Cv, offre: Offre) {
   ];
 }
 
-function complements(cv: Cv, offre: Offre) {
+function complements(cv: Cv, offre: Vise) {
   const competences = offre.cles.map((cle) => ({ titre: cv.competences[cle].titre, lignes: [cv.competences[cle].texte] }));
   return [
     creerSection("competences", "Compétences", "notions", "cote", competences),
@@ -69,7 +70,7 @@ function complements(cv: Cv, offre: Offre) {
   ].filter(({ elements }) => elements.some(({ lignes }) => lignes.join("")));
 }
 
-export function composer(cv: Cv, offre: Offre): CvDocument {
+export function composer(cv: Cv, offre: Vise): CvDocument {
   const { nom, lieu, telephone, email, linkedin } = cv.identite;
   const disponibilite = cv.disponibilite[estStage(offre) ? "stage" : "emploi"];
   return {
@@ -77,6 +78,11 @@ export function composer(cv: Cv, offre: Offre): CvDocument {
     sections: [...parcours(cv, offre), ...complements(cv, offre)],
     style: BASE,
   };
+}
+
+export function composerPrincipal(cv: Cv): CvDocument {
+  const [famille, { nom, profil }] = Object.entries(cv.familles)[0];
+  return composer(cv, { famille, profil: profil ?? "", titre_cv: nom, cles: Object.keys(cv.competences), contrat: "stage" });
 }
 
 export const nommerFichier = (nom: string, entreprise: string) => `CV_${nom}_${entreprise}`.replace(/[^\p{L}\p{N}]+/gu, "_");
