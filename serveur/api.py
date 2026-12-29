@@ -7,7 +7,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from serveur import routes_admin, routes_personne
+from serveur import routes_admin, routes_personne, routes_reglages
 from serveur.stockage import CleInvalide
 
 PROTECTION = {
@@ -39,8 +39,8 @@ def creer(stockage, pages, moteur, **travaux):
     app.add_middleware(GZipMiddleware)
     app.middleware("http")(proteger)
     app.add_exception_handler(CleInvalide, refuser)
-    app.include_router(routes_personne.routes)
-    app.include_router(routes_admin.routes)
+    for module in (routes_personne, routes_admin, routes_reglages):
+        app.include_router(module.routes)
     app.mount("/assets", StaticFiles(directory=Path(pages) / "assets"))
     for chemin in ("/", "/admin"):
         app.get(chemin)(lambda: FileResponse(Path(pages) / "index.html"))

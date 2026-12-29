@@ -19,7 +19,7 @@ export type Plateforme = {
 };
 export type Plateformes = { ouvertes: Plateforme[]; fermees: string[]; date: number | null };
 export type Ia = { moteur: "interne" | "api"; adresse: string; modele: string; cle: string; cle_presente: boolean; maximum: number };
-export type Tableau = { personnes: Personne[]; plateformes: Plateformes; ia: Ia; themes: Theme[] };
+export type Tableau = { personnes: Personne[]; plateformes: Plateformes; ia: Ia; themes: Theme[]; rythme: string };
 
 const RYTHME = 2500;
 export const enCours = ({ etape }: Etat) => etape !== "pret" && etape !== "erreur";

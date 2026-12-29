@@ -21,6 +21,7 @@ function Resume({ personne: { nom, quete, offres, postulees, etat } }: Pick<Prop
         <div className="flex flex-wrap gap-1.5">
           <Puce genre="lilas">{offres} offres</Puce>
           {postulees > 0 && <Puce genre="mousse">{postulees} postulées</Puce>}
+          {!enCours(etat) && <Puce>Recherche du {new Date(etat.depuis * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</Puce>}
           {etat.etape === "erreur" && <Puce genre="argile">{etat.detail}</Puce>}
         </div>
       </div>

@@ -2,12 +2,11 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 
-from serveur import personnes, plateformes, reglages
+from serveur import personnes, plateformes, reglages, rythme
 from serveur.acces import Donnees, Existante, admin
-from serveur.demandes import Annonce, Ia, Plateforme, Theme
-from serveur.moteur import EchecIa, messages
+from serveur.demandes import Annonce
 
 Accord = Annotated[Literal["féminin", "masculin", "neutre"], Form()]
 POIDS_MAXIMUM = 10_000_000
@@ -17,7 +16,13 @@ routes = APIRouter(prefix="/api/admin", dependencies=[Depends(admin)])
 @routes.get("")
 def tableau(stockage: Donnees):
     themes = stockage.lire("themes", defaut=[])
-    return {"personnes": personnes.lister(stockage), "plateformes": plateformes.montrer(stockage), "ia": reglages.montrer_ia(stockage), "themes": themes}
+    return {
+        "personnes": personnes.lister(stockage),
+        "plateformes": plateformes.montrer(stockage),
+        "ia": reglages.montrer_ia(stockage),
+        "themes": themes,
+        "rythme": rythme.lire_rythme(stockage),
+    }
 
 
 @routes.post("/personnes")
@@ -56,35 +61,3 @@ def renouveler(stockage: Donnees, cle: Existante):
 @routes.delete("/personnes/{cle}")
 def supprimer(stockage: Donnees, cle: Existante):
     stockage.supprimer("personnes", cle)
-
-
-@routes.put("/plateformes/{cle}")
-def regler_plateforme(stockage: Donnees, cle: str, plateforme: Plateforme):
-    if cle not in plateformes.NOMS:
-        raise HTTPException(404, "Plateforme inconnue.")
-    plateformes.enregistrer(stockage, cle, plateforme)
-
-
-@routes.post("/catalogue")
-def collecter(requete: Request):
-    requete.app.state.collecter()
-
-
-@routes.put("/themes")
-def partager_themes(stockage: Donnees, themes: Annotated[list[Theme], Body(max_length=100)]):
-    stockage.ecrire("themes", valeur=[theme.model_dump() for theme in themes])
-
-
-@routes.put("/ia")
-def enregistrer_ia(stockage: Donnees, ia: Ia):
-    reglages.enregistrer_ia(stockage, ia)
-
-
-@routes.post("/ia/essai")
-def essayer_ia(requete: Request, stockage: Donnees):
-    try:
-        requete.app.state.moteur(stockage)([messages("Réponds en JSON.", "Dis bonjour.", {"type": "object"})], {"type": "object"})
-    except EchecIa as erreur:
-        raise HTTPException(422, f"Échec : {erreur}.") from erreur
-    except Exception as erreur:
-        raise HTTPException(422, "Échec : adresse injoignable ou réponse inattendue.") from erreur

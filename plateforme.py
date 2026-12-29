@@ -75,6 +75,7 @@ def collecter(cle):
 @app.function(image=calcul, timeout=2400, schedule=modal.Cron("0 5 * * *", timezone="Europe/Paris"), **commun)
 def actualiser_catalogue():
     from serveur.plateformes import actives
+    from serveur.rythme import relancer_echues
 
     stockage = ouvrir()
     cles = actives(stockage)[0]
@@ -82,6 +83,7 @@ def actualiser_catalogue():
     trouves = {cle: nombre for cle, nombre in recus if isinstance(nombre, int) and nombre}
     stockage.actualiser()
     stockage.ecrire("volumes", valeur=stockage.lire("volumes", defaut={}) | trouves | {"date": int(time.time())})
+    relancer_echues(stockage, preparer.spawn)
 
 
 @app.function(image=site, max_containers=1, scaledown_window=120, **commun)

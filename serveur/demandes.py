@@ -36,6 +36,10 @@ class Ia(BaseModel):
     maximum: int = Field(80, ge=10, le=200)
 
 
+class Rythme(BaseModel):
+    rythme: Literal["jamais", "quotidien", "triple", "hebdomadaire"]
+
+
 class Annonce(BaseModel):
     titre: str = Field(min_length=3, max_length=200)
     entreprise: str = Field(min_length=1, max_length=120)
