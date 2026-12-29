@@ -1,8 +1,9 @@
 import { cn } from "cn";
-import { Slider, Switch, Tooltip } from "radix-ui";
+import { Slider, Switch } from "radix-ui";
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import Selecteur from "@/components/ui/choix";
+import Infobulle from "@/components/ui/infobulle";
 import type { Option } from "@/lib/options";
 
 const CADRE =
@@ -97,15 +98,8 @@ export function Bascule({ nom, actif, changer }: { nom: ReactNode; actif: boolea
 
 export function Outil({ nom, className, ...reste }: ComponentProps<typeof Button> & { nom: string }) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <Button genre="nu" taille="rond" aria-label={nom} className={className} {...reste} />
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Content sideOffset={6} className="z-70 rounded-full bg-encre px-3 py-1.5 text-[0.8125rem] text-papier shadow-haute">
-          {nom}
-        </Tooltip.Content>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+    <Infobulle nom={nom}>
+      <Button genre="nu" taille="rond" aria-label={nom} className={className} {...reste} />
+    </Infobulle>
   );
 }

@@ -1,0 +1,60 @@
+import { Bookmark, CheckCircle2, CircleSlash, Compass, FileText, Layers, type LucideIcon, PenLine } from "lucide-react";
+import Lateral, { Entree, Groupe } from "@/components/Lateral";
+import type { Profil } from "@/lib/donnees";
+import type { Recherche } from "@/lib/filtres";
+import { STATUTS, type Statut, type Suivi } from "@/lib/suivi";
+
+export type Page = "offres" | "cv";
+type Props = { profil: Profil; recherche: Recherche; suivi: Suivi; page: Page; aller: (page: Page) => void; modifier: (morceau: Partial<Recherche>) => void };
+
+const ICONES: Record<Statut, LucideIcon> = { etudier: Compass, preparer: PenLine, postule: CheckCircle2, ecarte: CircleSlash };
+
+function Statuts({ profil: { offres }, recherche, suivi, page, modifier }: Props) {
+  const compter = (statut: string) => offres.filter(({ id }) => (suivi[id] ?? "etudier") === statut).length;
+  const surOffres = page === "offres";
+  return (
+    <Groupe titre="Mes offres">
+      <Entree nom="Toutes" Icone={Layers} total={offres.length} actif={surOffres && !recherche.statut} choisir={() => modifier({ statut: "" })} />
+      {(Object.keys(STATUTS) as Statut[]).map((cle) => (
+        <Entree
+          key={cle}
+          nom={STATUTS[cle]}
+          Icone={ICONES[cle]}
+          total={compter(cle)}
+          actif={surOffres && recherche.statut === cle}
+          choisir={() => modifier({ statut: cle })}
+        />
+      ))}
+    </Groupe>
+  );
+}
+
+function Metiers({ profil: { cv, offres }, recherche, page, modifier }: Props) {
+  const compter = (cle: string) => offres.filter(({ famille }) => famille === cle).length;
+  return (
+    <Groupe titre="Métiers">
+      {Object.entries(cv?.familles ?? {}).map(([cle, { nom }]) => (
+        <Entree
+          key={cle}
+          nom={nom}
+          Icone={Bookmark}
+          total={compter(cle)}
+          actif={page === "offres" && recherche.famille === cle}
+          choisir={() => modifier({ famille: recherche.famille === cle ? "" : cle })}
+        />
+      ))}
+    </Groupe>
+  );
+}
+
+export default function Barre(props: Props) {
+  return (
+    <Lateral sousTitre={props.profil.nom}>
+      <Groupe titre="Mon espace">
+        <Entree nom="Mes CV" Icone={FileText} actif={props.page === "cv"} choisir={() => props.aller("cv")} />
+      </Groupe>
+      <Statuts {...props} />
+      <Metiers {...props} />
+    </Lateral>
+  );
+}
