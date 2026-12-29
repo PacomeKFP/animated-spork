@@ -1,7 +1,7 @@
 acces-admin.txt
-data/
-offres/
-archives/
+/data/
+/offres/
+/archives/
 .claude/
 .ruff_cache/
 __pycache__/
