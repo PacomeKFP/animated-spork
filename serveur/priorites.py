@@ -5,11 +5,13 @@ from serveur.sens import comparer
 from serveur.tri import nature
 
 AVANCE = {"stage": 0.4, "alternance": 0.2, "emploi": 0}
+INTITULE_VAGUE = {"stagefr": 0.1}
 DOMAINES = ["Ingénieur", "Informatique", "Data et intelligence artificielle", "Cybersécurité"]
 
 
-def contrat_probable(ligne):
-    return "stage" if ligne["plateforme"] == "stagefr" else nature(ligne["titre"])
+def avancer(ligne):
+    """Sur stage.fr, une annonce sur cinq dont l'intitulé ne dit rien du contrat est un stage."""
+    return AVANCE[nature(ligne["titre"])] or INTITULE_VAGUE.get(ligne["plateforme"], 0)
 
 
 def metiers_vises(stockage):
@@ -24,6 +26,6 @@ def ordonner(stockage, cle, lignes):
     if not attente:
         return 0
     proches = comparer([ligne["titre"] for ligne in attente.values()], metiers_vises(stockage)).max(axis=1)
-    notes = {url: round(float(proche) + AVANCE[contrat_probable(ligne)], 3) for (url, ligne), proche in zip(attente.items(), proches, strict=True)}
+    notes = {url: round(float(proche) + avancer(ligne), 3) for (url, ligne), proche in zip(attente.items(), proches, strict=True)}
     stockage.ecrire("priorites", cle, valeur=notes)
     return len(notes)
