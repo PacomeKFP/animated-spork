@@ -66,10 +66,11 @@ def rapprocher_titres(offres, connus, vises):
     return np.maximum(parcours, 0.55 * (titres @ encoder(vises).T).max(axis=1)) if vises else parcours
 
 
-def noter_toutes(offres, lu, vises, contrats):
+def noter_toutes(offres, lu, vises, contrats, detail=True):
+    """Sans détail, les phrases de l'annonce ne sont pas comparées une à une : assez pour présélectionner des centaines de textes."""
     if not offres:
         return {}
-    decoupes = [decouper(offre["description"]) for offre in offres]
+    decoupes = [decouper(offre["description"]) if detail else [] for offre in offres]
     connus = encoder(lu["passages"])
     titres = rapprocher_titres(offres, connus, vises)
     lignes = encoder([ligne for decoupe in decoupes for ligne in decoupe] or ["vide"]) @ connus.T
