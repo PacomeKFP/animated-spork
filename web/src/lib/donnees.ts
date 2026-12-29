@@ -98,7 +98,7 @@ export function construire({ cle, themes, textes, etat }: Espace, { nom, quete, 
     const court = annonce.id.slice(0, 8);
     return analyses[court] ? [completer(annonce, analyses[court], contacts, textes[court])] : [];
   });
-  return { cle, nom, quete, cv, themes, derniere: etat.depuis, offres: completes.sort((a, b) => b.score - a.score) };
+  return { cle, nom, quete, cv, themes, derniere: etat.depuis ?? 0, offres: completes.sort((a, b) => b.score - a.score) };
 }
 
 const DELAI = 900;

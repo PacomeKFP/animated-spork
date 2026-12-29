@@ -19,9 +19,13 @@ def libre(stockage, cle):
     return bool(etat) and etat["etape"] in ("pret", "erreur")
 
 
+def derniere(stockage, cle):
+    return stockage.lire("personnes", cle, "etat").get("depuis", 0)
+
+
 def reprise(stockage, cle):
     """Heure à partir de laquelle la personne peut relancer elle-même une recherche."""
-    return stockage.lire("personnes", cle, "etat")["depuis"] + REPOS
+    return derniere(stockage, cle) + REPOS
 
 
 def relancer(stockage, lancer, cles):
@@ -35,5 +39,5 @@ def relancer(stockage, lancer, cles):
 def relancer_echues(stockage, lancer):
     jours = JOURS[lire_rythme(stockage)]
     limite = time.time() - jours * JOUR + MARGE
-    echues = [cle for cle in stockage.lister("personnes") if libre(stockage, cle) and stockage.lire("personnes", cle, "etat")["depuis"] < limite]
+    echues = [cle for cle in stockage.lister("personnes") if libre(stockage, cle) and derniere(stockage, cle) < limite]
     return relancer(stockage, lancer, echues) if jours else 0

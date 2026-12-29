@@ -5,7 +5,7 @@ import json
 import pytest
 
 from essais.conftest import CV, OFFRE
-from serveur import apports
+from serveur import apports, rythme
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
 ACCES = {"identifiant": "id", "secret": "tres-secret"}
@@ -140,3 +140,23 @@ def test_les_notes_de_la_personne_arrivent_au_modele(site):
     assert site.put("/api/moi/notes/apropos", json=note, headers=entrer(personne)).status_code == 200
     stockage = site.app.state.stockage
     assert "Kubernetes" in apports.enrichir(stockage, stockage.lister("personnes")[0], "CV")
+
+
+def test_un_ancien_espace_sans_date_peut_relancer(site):
+    personne = ajouter(site)
+    stockage = site.app.state.stockage
+    cle = stockage.lister("personnes")[0]
+    stockage.ecrire("personnes", cle, "etat", valeur={"etape": "pret", "detail": "", "date": 0})
+    assert site.post("/api/moi/actualiser", headers=entrer(personne)).status_code == 200
+
+
+def test_le_rythme_relance_seulement_les_espaces_en_retard(site):
+    ajouter(site)
+    stockage, relances = site.app.state.stockage, []
+    cle = stockage.lister("personnes")[0]
+    site.put("/api/admin/rythme", json={"rythme": "triple"}, headers=ADMIN)
+    assert rythme.relancer_echues(stockage, relances.append) == 0
+    etat = stockage.lire("personnes", cle, "etat")
+    stockage.ecrire("personnes", cle, "etat", valeur=etat | {"depuis": etat["depuis"] - 4 * rythme.JOUR})
+    assert rythme.relancer_echues(stockage, relances.append) == 1
+    assert relances == [cle]

@@ -33,7 +33,7 @@ function Etape({ nom, faite, active }: { nom: string; faite: boolean; active: bo
 }
 
 export default function Progression({ etat, className }: { etat: Etat; className?: string }) {
-  const duree = useDuree(etat.depuis);
+  const duree = useDuree(etat.depuis ?? 0);
   const rang = CLES.indexOf(etat.etape as keyof typeof ETAPES);
   const part = etat.total ? etat.fait / etat.total : 0.35;
   return (

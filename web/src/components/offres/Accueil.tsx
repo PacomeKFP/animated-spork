@@ -23,7 +23,7 @@ function Actualiser({ derniere, occupe }: { derniere: number; occupe: boolean })
         <RefreshCw className={occupe || envoi ? "animate-spin" : ""} /> {occupe ? "Recherche en cours" : "Nouvelles offres"}
       </Button>
       <p role="status" className="text-[0.8125rem] text-douce">
-        {message || (occupe ? "" : `Dernière : ${jour(derniere)}`)}
+        {message || (occupe || !derniere ? "" : `Dernière : ${jour(derniere)}`)}
       </p>
     </div>
   );

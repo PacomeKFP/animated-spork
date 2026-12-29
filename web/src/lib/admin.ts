@@ -4,7 +4,7 @@ import type { Theme } from "@/lib/styles";
 
 export const ETAPES = { lecture: "Lecture du CV", offres: "Recherche des offres", metiers: "Parcours et métiers", textes: "Textes sur mesure" };
 export type Etape = keyof typeof ETAPES | "pret" | "erreur";
-export type Etat = { etape: Etape; detail: string; fait: number; total: number; date: number; depuis: number };
+export type Etat = { etape: Etape; detail: string; fait: number; total: number; date: number; depuis?: number };
 export type Personne = { cle: string; nom: string; quete: string; jeton: string; offres: number; postulees: number; etat: Etat };
 export type Plateforme = {
   cle: string;
