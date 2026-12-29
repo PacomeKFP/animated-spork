@@ -1,6 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen, Redo2, RotateCcw, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
-import Telecharger from "@/components/editeur/Telecharger";
+import Exporter from "@/components/editeur/Exporter";
 import { Button } from "@/components/ui/button";
 import { Outil } from "@/components/ui/champs";
 import type { Edition } from "@/lib/edition";
@@ -38,7 +38,7 @@ export default function Bandeau({ edition, titre, fichier, avant, panneau, depli
       <Outil nom="Revenir à la version proposée" disabled={!edition.reinitialiser} onClick={edition.reinitialiser} className="max-sm:hidden">
         <RotateCcw />
       </Outil>
-      <Telecharger cv={edition.cv} fichier={fichier} className="ml-1 h-9" />
+      <Exporter cv={edition.cv} fichier={fichier} />
     </header>
   );
 }
