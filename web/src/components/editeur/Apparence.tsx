@@ -18,12 +18,12 @@ export default function Apparence({ edition, collection }: { edition: Edition; c
   const { cv, modifier, partager } = edition;
   const style = completer(cv.style);
   const changer = (morceau: Partial<Style>) => modifier((copie) => Object.assign(copie.style, completer(copie.style), morceau));
-  const poser = (nouveau: Style) => changer({ ...nouveau, unePage: style.unePage });
+  const poser = (nouveau: Partial<Style>) => changer({ ...nouveau, unePage: style.unePage });
   return (
     <div className="space-y-5">
       <Structure style={style} changer={changer} />
       <Onglets nom="Thème" valeur={vue} options={VUES} choisir={choisir} />
-      {vue === "galerie" && <DepuisImage style={style} changer={poser} />}
+      {vue === "galerie" && <DepuisImage changer={poser} />}
       {vue === "galerie" && <Galerie cv={cv} persos={collection.themes} choisir={poser} retirer={collection.retirer} />}
       {vue === "reglages" && <Reglages style={style} changer={changer} />}
       <Enregistrer style={style} poser={poser} collection={collection} />

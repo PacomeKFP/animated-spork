@@ -17,13 +17,12 @@ export async function appeler<T = void>(chemin: string, method = "GET", contenu?
   return reponse.json();
 }
 
-const lecteurs = new Set<() => void>();
+type Lecteur = () => void | Promise<void>;
+const lecteurs = new Set<Lecteur>();
 
-export function relire(lecteur: () => void) {
+export function relire(lecteur: Lecteur) {
   lecteurs.add(lecteur);
   return () => lecteurs.delete(lecteur);
 }
 
-export const signaler = () => {
-  for (const lecteur of lecteurs) lecteur();
-};
+export const signaler = () => Promise.all([...lecteurs].map((lecteur) => lecteur()));

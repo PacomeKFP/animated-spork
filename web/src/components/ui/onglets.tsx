@@ -27,7 +27,7 @@ export default function Onglets({ nom, valeur, options, choisir, className }: Pr
           data-cle={cle}
           aria-selected={cle === valeur}
           onClick={() => choisir(cle)}
-          className={cn("relative h-9 flex-1 rounded-full px-4 text-[0.9375rem] whitespace-nowrap transition-colors", cle === valeur ? "font-medium" : "text-douce hover:text-encre")}
+          className={cn("relative h-9 flex-1 rounded-full px-2.5 text-[0.9375rem] whitespace-nowrap transition-colors", cle === valeur ? "font-medium" : "text-douce hover:text-encre")}
         >
           {intitule}
         </button>

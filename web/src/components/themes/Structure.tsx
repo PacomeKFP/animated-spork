@@ -1,7 +1,7 @@
 import Onglets from "@/components/ui/onglets";
 import type { Style } from "@/lib/styles";
 
-const DISPOSITIONS = { simple: "Une colonne", gauche: "À gauche", droite: "À droite" };
+const DISPOSITIONS = { simple: "Aucune", gauche: "À gauche", droite: "À droite" };
 const ALIGNEMENTS = { gauche: "À gauche", centre: "Centré" };
 
 type Props = { style: Style; changer: (morceau: Partial<Style>) => void };

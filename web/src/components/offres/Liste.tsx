@@ -63,7 +63,7 @@ export default function Liste({ offres, suivi, active, trieParScore, ouvrir }: P
           {groupe.nom} <span className="font-sans text-sm font-normal text-douce tabular-nums">{groupe.offres.length}</span>
         </h2>
       )}
-      <ul className="grid gap-2 md:max-xl:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 md:max-xl:grid-cols-2">
         {groupe.offres.map((offre) => (
           <li key={offre.id}>
             <Ligne offre={offre} statut={suivi[offre.id]} active={offre.id === active} ouvrir={ouvrir} />

@@ -1,20 +1,20 @@
 import { RefreshCw } from "lucide-react";
 import Dunes from "@/components/Dunes";
 import { Button } from "@/components/ui/button";
-import { useAction } from "@/lib/admin";
 import type { Profil } from "@/lib/donnees";
 import { NIVEAUX } from "@/lib/filtres";
 import { appeler, signaler } from "@/lib/session";
 import type { Suivi } from "@/lib/suivi";
+import { useTravail } from "@/lib/travaux";
 
-const jour = (secondes: number) => new Date(secondes * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+const jour = (secondes: number) => new Date(secondes * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
 function Actualiser({ derniere, occupe }: { derniere: number; occupe: boolean }) {
-  const { occupe: envoi, message, lancer } = useAction();
+  const { occupe: envoi, message, lancer } = useTravail("recherche");
   const chercher = () =>
     lancer(async () => {
       await appeler("/api/moi/actualiser", "POST");
-      signaler();
+      await signaler();
       return "";
     });
   return (
@@ -23,7 +23,7 @@ function Actualiser({ derniere, occupe }: { derniere: number; occupe: boolean })
         <RefreshCw className={occupe || envoi ? "animate-spin" : ""} /> {occupe ? "Recherche en cours" : "Nouvelles offres"}
       </Button>
       <p role="status" className="text-[0.8125rem] text-douce">
-        {message || (occupe ? "" : `Dernière recherche le ${jour(derniere)}`)}
+        {message || (occupe ? "" : `Dernière : ${jour(derniere)}`)}
       </p>
     </div>
   );

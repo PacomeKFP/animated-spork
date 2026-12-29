@@ -1,46 +1,54 @@
 import { ImagePlus, Sparkles } from "lucide-react";
 import { useState } from "react";
+import Attente from "@/components/Attente";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/lib/admin";
 import { lireImage } from "@/lib/image";
 import { POLICES } from "@/lib/polices";
 import { appeler } from "@/lib/session";
 import { type Axe, FORMES_DE_THEME, type Style } from "@/lib/styles";
+import { useTravail } from "@/lib/travaux";
 
 const LETTRES = Object.keys(POLICES);
 const AXES = (["titres", "parcours", "competences", "puces", "ornement"] as Axe[]).map((axe) => [axe, Object.keys(FORMES_DE_THEME[axe].choix)]);
 const CHOIX = { ...Object.fromEntries(AXES), police: LETTRES, titrage: LETTRES };
 
-type Props = { style: Style; changer: (style: Style) => void };
+const DETAIL = "Une à deux minutes si le modèle doit redémarrer. Tu peux continuer à modifier le CV.";
 
-function Affiner({ apercu, style, changer }: Props & { apercu: string }) {
-  const { occupe, message, lancer } = useAction();
+type Props = { changer: (style: Partial<Style>) => void };
+
+function Affiner({ apercu, changer }: Props & { apercu: string }) {
+  const { occupe, depuis, message, lancer } = useTravail("theme-image");
   const affiner = () =>
     lancer(async () => {
-      changer({ ...style, ...(await appeler<Partial<Style>>("/api/themes/image", "POST", { image: apercu, choix: CHOIX })) });
+      changer(await appeler<Partial<Style>>("/api/themes/image", "POST", { image: apercu, choix: CHOIX }));
       return "Mise en page et polices ajustées.";
     });
+  if (occupe) return <Attente titre="L'IA lit le modèle" detail={DETAIL} depuis={depuis} />;
   return (
     <div className="flex items-center gap-4 rounded-3xl bg-voile p-3">
       <img src={apercu} alt="Modèle importé" className="w-20 rounded-lg shadow-douce" />
       <div className="space-y-2 text-sm">
         <p className="text-douce">{message || "Couleurs et colonnes reprises. L'IA peut aussi reconnaître les polices et les titres."}</p>
-        <Button genre="doux" taille="moyen" disabled={occupe} onClick={affiner}>
-          <Sparkles /> {occupe ? "Lecture, 1 min environ" : "Affiner avec l'IA"}
+        <Button genre="doux" taille="moyen" onClick={affiner}>
+          <Sparkles /> Affiner avec l'IA
         </Button>
       </div>
     </div>
   );
 }
 
+let dernier = "";
+
 export default function DepuisImage(props: Props) {
-  const [apercu, setApercu] = useState("");
+  const [apercu, setApercu] = useState(() => dernier);
   const { occupe, message, lancer } = useAction();
   const importer = (fichier?: File) =>
     fichier &&
     lancer(async () => {
       const lu = await lireImage(fichier);
-      setApercu(lu.apercu);
+      dernier = lu.apercu;
+      setApercu(dernier);
       props.changer(lu.style);
       return "";
     });

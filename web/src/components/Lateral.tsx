@@ -40,8 +40,9 @@ export function Entree({ nom, Icone, total, actif, choisir }: PropsEntree) {
   );
 }
 
-export function Groupe({ titre, children }: { titre: string; children: ReactNode }) {
+export function Groupe({ titre, detaille, children }: { titre: string; detaille?: boolean; children: ReactNode }) {
   const replie = useContext(Replie);
+  if (replie && detaille) return null;
   return (
     <nav aria-label={titre} className="flex flex-col gap-1">
       {replie ? <hr className="mx-2 mb-1" /> : <h2 className="px-3.5 pb-1 text-[0.8125rem] text-douce">{titre}</h2>}
@@ -96,9 +97,9 @@ export default function Lateral({ sousTitre, children }: Props) {
     <>
       <Tiroir sousTitre={sousTitre}>{children}</Tiroir>
       <Replie value={replie}>
-        <aside className={cn("hidden flex-none flex-col gap-5 transition-[width] duration-300 ease-out lg:flex", replie ? "w-14" : "w-58")}>
+        <aside className={cn("hidden flex-none flex-col gap-5 transition-[width] duration-300 ease-out lg:flex", replie ? "w-14 items-center" : "w-58")}>
           <Marque sousTitre={sousTitre} reduite={replie} />
-          <div className={cn("defile flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-2", replie && "items-center")}>{children}</div>
+          <div className={cn("defile flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto pb-2", replie && "items-center")}>{children}</div>
           <Entree
             nom={replie ? "Déplier le menu" : "Replier le menu"}
             Icone={replie ? PanelLeftOpen : PanelLeftClose}

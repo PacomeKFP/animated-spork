@@ -30,11 +30,12 @@ function useChoix({ profil, recherche, suivi }: Props) {
 }
 
 function Colonne({ profil, etat, suivi, recherche, modifier, choix: { visibles, offre, ouvrir } }: Props & { choix: ReturnType<typeof useChoix> }) {
+  const metiers = Object.fromEntries(Object.entries(profil.cv?.familles ?? {}).map(([cle, { nom }]) => [cle, nom]));
   return (
     <>
       <Accueil profil={profil} suivi={suivi} occupe={enCours(etat)} />
       {enCours(etat) && <Progression etat={etat} />}
-      <Recherche total={visibles.length} recherche={recherche} modifier={modifier} />
+      <Recherche metiers={metiers} total={visibles.length} recherche={recherche} modifier={modifier} />
       <Liste offres={visibles} suivi={suivi} active={offre?.id} trieParScore={recherche.tri === "score"} ouvrir={ouvrir} />
     </>
   );

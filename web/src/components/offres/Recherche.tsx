@@ -7,13 +7,19 @@ import Selecteur from "@/components/ui/choix";
 import { CONTRATS, type Recherche as Criteres, LIEUX, OPTIONS, TRIS, type Tri } from "@/lib/filtres";
 import { enOptions } from "@/lib/options";
 
-type Props = { total: number; recherche: Criteres; modifier: (morceau: Partial<Criteres>) => void };
+type Props = { total: number; metiers: Record<string, string>; recherche: Criteres; modifier: (morceau: Partial<Criteres>) => void };
 const TRI = enOptions(Object.fromEntries(Object.entries(TRIS).map(([cle, nom]) => [cle, `Tri : ${nom.toLowerCase()}`])));
 
-function Reglages({ recherche: { contrat, lieu, options }, modifier }: Omit<Props, "total">) {
+function Reglages({ metiers, recherche: { contrat, lieu, options, famille }, modifier }: Omit<Props, "total">) {
   const basculer = (cle: string) => modifier({ options: options.includes(cle) ? options.filter((autre) => autre !== cle) : [...options, cle] });
   return (
     <>
+      <Choix
+        nom="Métier"
+        valeur={famille || "tous"}
+        options={enOptions({ tous: "Tous les métiers", ...metiers })}
+        changer={(choix) => modifier({ famille: choix === "tous" ? "" : choix })}
+      />
       <Choix nom="Contrat" valeur={contrat} options={enOptions(CONTRATS)} changer={(choix) => modifier({ contrat: choix })} />
       <Choix nom="Lieu" valeur={lieu} options={enOptions(LIEUX)} changer={(choix) => modifier({ lieu: choix })} />
       <div>
@@ -21,7 +27,7 @@ function Reglages({ recherche: { contrat, lieu, options }, modifier }: Omit<Prop
           <Bascule key={cle} nom={nom} actif={options.includes(cle)} changer={() => basculer(cle)} />
         ))}
       </div>
-      <Button genre="nu" taille="moyen" className="w-full" onClick={() => modifier({ contrat: "tous", lieu: "tous", options: [] })}>
+      <Button genre="nu" taille="moyen" className="w-full" onClick={() => modifier({ contrat: "tous", lieu: "tous", options: [], famille: "" })}>
         Tout effacer
       </Button>
     </>
@@ -29,8 +35,8 @@ function Reglages({ recherche: { contrat, lieu, options }, modifier }: Omit<Prop
 }
 
 function Filtres(props: Omit<Props, "total">) {
-  const { contrat, lieu, options } = props.recherche;
-  const nombre = options.length + [contrat, lieu].filter((choix) => choix !== "tous").length;
+  const { contrat, lieu, options, famille } = props.recherche;
+  const nombre = options.length + [contrat, lieu, famille || "tous"].filter((choix) => choix !== "tous").length;
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
@@ -47,7 +53,7 @@ function Filtres(props: Omit<Props, "total">) {
   );
 }
 
-export default function Recherche({ total, recherche, modifier }: Props) {
+export default function Recherche({ total, metiers, recherche, modifier }: Props) {
   return (
     <section aria-label="Recherche" className="flex flex-wrap items-center gap-2">
       <label className="relative block w-full">
@@ -60,7 +66,7 @@ export default function Recherche({ total, recherche, modifier }: Props) {
           className={cn("carte h-11 w-full rounded-full pr-4 pl-11 outline-none placeholder:text-douce focus:ring-4 focus:ring-lilas/25")}
         />
       </label>
-      <Filtres recherche={recherche} modifier={modifier} />
+      <Filtres metiers={metiers} recherche={recherche} modifier={modifier} />
       <Selecteur compact nom="Tri" valeur={recherche.tri} options={TRI} changer={(tri) => modifier({ tri: tri as Tri })} />
     </section>
   );

@@ -32,7 +32,7 @@ function Statuts({ profil: { offres }, recherche, suivi, page, modifier }: Props
 function Metiers({ profil: { cv, offres }, recherche, page, modifier }: Props) {
   const compter = (cle: string) => offres.filter(({ famille }) => famille === cle).length;
   return (
-    <Groupe titre="Métiers">
+    <Groupe detaille titre="Métiers">
       {Object.entries(cv?.familles ?? {}).map(([cle, { nom }]) => (
         <Entree
           key={cle}
