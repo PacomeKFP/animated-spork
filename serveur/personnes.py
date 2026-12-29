@@ -4,6 +4,7 @@ import secrets
 import time
 
 from serveur.coffre import nouveau_jeton
+from serveur.taches import fusionner, montrer_taches
 from serveur.textes import lire_cv
 
 
@@ -54,7 +55,13 @@ def renouveler(stockage, cle):
     stockage.ecrire("personnes", cle, "fiche", valeur=fiche | {"jeton": nouveau_jeton()})
 
 
+def pouls(stockage, cle):
+    return {"etat": stockage.lire("personnes", cle, "etat"), "textes": montrer_taches(stockage, cle)}
+
+
 def espace(stockage, cle):
     notes = {nom: stockage.lire("personnes", cle, "notes", nom) for nom in stockage.lister("personnes", cle, "notes")}
-    etat, contenu = (stockage.lire("personnes", cle, nom) for nom in ("etat", "contenu"))
-    return {"cle": cle, "etat": etat, "contenu": contenu, "notes": notes, "themes": stockage.lire("themes", defaut=[])}
+    contenu = stockage.lire("personnes", cle, "contenu")
+    if contenu:
+        fusionner(stockage, cle, contenu)
+    return pouls(stockage, cle) | {"cle": cle, "contenu": contenu, "notes": notes, "themes": stockage.lire("themes", defaut=[])}

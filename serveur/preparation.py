@@ -10,6 +10,7 @@ from serveur.fiches import interroger, lire_annonces, presenter
 from serveur.plateformes import actives
 from serveur.redaction import rediger
 from serveur.suivi import securiser
+from serveur.taches import terminer
 from serveur.tri import classer, deviner_mots, filtrer, panacher
 
 LOT = 12
@@ -66,10 +67,10 @@ def preparer(stockage, cle, generer, maximum, collee=None):
 
 
 def rediger_une(stockage, cle, generer, identifiant):
-    def ecrire():
+    stockage.actualiser()
+    court, textes = identifiant[:8], {}
+    try:
         espace = Espace(stockage, cle, generer, 0)
-        rediger(generer, [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant], espace.texte, espace.contenu)
-        espace.enregistrer()
-        espace.suivre("pret", "Textes adaptés")
-
-    securiser(stockage, cle, ecrire)
+        textes = rediger(generer, [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant], espace.texte, espace.contenu)
+    finally:
+        terminer(stockage, cle, court, textes.get(court))

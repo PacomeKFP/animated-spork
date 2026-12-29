@@ -1,13 +1,18 @@
 """Espace d'une personne pendant sa préparation : contenu, notation et textes."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 from serveur.annonces import contrat_de, nommer_contrat
+from serveur.apports import enrichir
 from serveur.assortiment import assortir
 from serveur.dossier import completer_profils
 from serveur.fiches import APERCU
+from serveur.intitules import a_reformuler, reformuler
 from serveur.lecture import lire
 from serveur.notation import noter_toutes
 from serveur.redaction import rediger
 from serveur.suivi import suivre
+from serveur.taches import fusionner
 from serveur.tri import est_double
 
 REDIGEES = 10
@@ -19,8 +24,10 @@ class Espace:
     def __init__(self, stockage, cle, generer, maximum):
         self.stockage, self.cle, self.generer, self.maximum = stockage, cle, generer, maximum
         self.fiche = {"accord": "neutre"} | stockage.lire("personnes", cle, "fiche")
-        self.texte = stockage.lire("personnes", cle, "source")["texte"]
+        self.texte = enrichir(stockage, cle, stockage.lire("personnes", cle, "source")["texte"])
         self.contenu = stockage.lire("personnes", cle, "contenu")
+        if self.contenu:
+            fusionner(stockage, cle, self.contenu)
         self.lu = lire(self.texte, self.fiche["objectif"])
         self.neuf = not self.contenu or not self.contenu["cv"]
 
@@ -62,7 +69,16 @@ class Espace:
         attente = [offre for offre in self.contenu["offres"] if analyses.get(offre["id"][:8], {}).get("redige") is False and not offre.get("apercu")]
         meilleures = sorted(attente, key=lambda offre: -sum(analyses[offre["id"][:8]]["notes"][:2]))[:REDIGEES]
         self.suivre("textes", f"Profil et message pour les {len(meilleures)} offres les plus proches")
-        rediger(self.generer, meilleures, self.texte, self.contenu)
+        with ThreadPoolExecutor(1) as equipe:
+            intitules = equipe.submit(self.intituler)
+            textes = rediger(self.generer, meilleures, self.texte, self.contenu)
+            intitules.result()
+        for court, texte in textes.items():
+            analyses[court] |= texte
+
+    def intituler(self):
+        analyses = self.contenu["analyses"]
+        reformuler(self.generer, [offre for offre in self.contenu["offres"] if a_reformuler(offre, analyses[offre["id"][:8]])], self.contenu)
 
     def adaptables(self):
         analyses = self.contenu["analyses"]

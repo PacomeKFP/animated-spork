@@ -132,3 +132,12 @@
     transition-duration: 1ms !important;
   }
 }
+
+@keyframes glisse {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

@@ -1,4 +1,6 @@
+import type { Etat } from "@/lib/admin";
 import type { Cv } from "@/lib/cv";
+import type { Fiche } from "@/lib/memoire";
 import type { Theme } from "@/lib/styles";
 
 type Annonce = {
@@ -20,6 +22,8 @@ type Annonce = {
   description: string;
 };
 
+export type Tache = { etape: "encours" | "fait" | "echec"; depuis: number };
+
 type Analyse = {
   notes: number[];
   verdict: string;
@@ -37,10 +41,13 @@ type Analyse = {
 };
 
 export type Contact = { nom: string; role: string; type: "recrutement" | "equipe" | "stage"; lien: string };
-export type Conseil = { constat: string; action: string };
-export type Offre = Annonce & Analyse & { score: number; joursRestants: number; contacts: Contact[] };
-export type Profil = { cle: string; nom: string; quete: string; points: Conseil[]; cv: Cv | null; offres: Offre[]; themes: Theme[] };
-export type Contenu = Omit<Profil, "cle" | "offres" | "themes"> & { offres: Annonce[]; analyses: Record<string, Analyse>; contacts: Record<string, Contact[]> };
+export type Offre = Annonce & Analyse & { tache?: Tache; score: number; joursRestants: number; contacts: Contact[] };
+export type Profil = { cle: string; nom: string; quete: string; cv: Cv | null; offres: Offre[]; themes: Theme[]; derniere: number };
+export type Contenu = Omit<Profil, "cle" | "offres" | "themes" | "derniere"> & {
+  offres: Annonce[];
+  analyses: Record<string, Analyse>;
+  contacts: Record<string, Contact[]>;
+};
 
 export const CRITERES = [
   { nom: "Missions", poids: 30 },
@@ -71,10 +78,11 @@ function joursAvant(date: string) {
   return Math.round((new Date(annee, mois - 1, jour).getTime() - aujourdhui.getTime()) / JOUR);
 }
 
-function completer(annonce: Annonce, analyse: Analyse, contacts: Record<string, Contact[]>): Offre {
+function completer(annonce: Annonce, analyse: Analyse, contacts: Record<string, Contact[]>, tache?: Tache): Offre {
   return {
     ...annonce,
     ...analyse,
+    tache,
     titre: epurer(annonce.titre),
     entreprise: nommer(annonce.entreprise),
     score: noter(analyse.notes),
@@ -83,10 +91,19 @@ function completer(annonce: Annonce, analyse: Analyse, contacts: Record<string, 
   };
 }
 
-export function construire(cle: string, themes: Theme[], { nom, quete, points, cv, offres, analyses, contacts }: Contenu): Profil {
-  const completes = offres.filter(({ id }) => analyses[id.slice(0, 8)]).map((annonce) => completer(annonce, analyses[annonce.id.slice(0, 8)], contacts));
-  return { cle, nom, quete, points, cv, themes, offres: completes.sort((a, b) => b.score - a.score) };
+export type Espace = { cle: string; etat: Etat; contenu: Contenu | null; notes: Record<string, Fiche>; themes: Theme[]; textes: Record<string, Tache> };
+
+export function construire({ cle, themes, textes, etat }: Espace, { nom, quete, cv, offres, analyses, contacts }: Contenu): Profil {
+  const completes = offres.flatMap((annonce) => {
+    const court = annonce.id.slice(0, 8);
+    return analyses[court] ? [completer(annonce, analyses[court], contacts, textes[court])] : [];
+  });
+  return { cle, nom, quete, cv, themes, derniere: etat.depuis, offres: completes.sort((a, b) => b.score - a.score) };
 }
+
+const DELAI = 900;
+export const estEnCours = ({ etape, depuis }: Tache) => etape === "encours" && Date.now() / 1000 - depuis < DELAI;
+export const enRedaction = ({ tache }: Offre) => !!tache && estEnCours(tache);
 
 export const situer = ({ lieu, departement, pays }: Offre) => {
   const ville = lieu.split(",")[0].replace(/\s*\(\w+\)$/, "") || (pays ?? "");
