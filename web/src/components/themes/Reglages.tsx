@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 import Couleur from "@/components/themes/Couleur";
+import Decor from "@/components/themes/Decor";
 import { Bascule, Choix, Curseur } from "@/components/ui/champs";
 import { enOptions } from "@/lib/options";
 import { POLICES, type Police } from "@/lib/polices";
@@ -64,17 +65,22 @@ export default function Reglages({ style, changer }: Props) {
     <div className="space-y-8">
       <Couleurs style={style} changer={changer} />
       <Lettres style={style} changer={changer} />
+      <Groupe titre="Décor">
+        <Decor style={style} changer={changer} />
+      </Groupe>
       <Groupe titre="Mise en page">
         <div className="grid gap-4 sm:grid-cols-2">
-          {(Object.keys(FORMES_DE_THEME) as Axe[]).map((axe) => (
-            <Choix
-              key={axe}
-              nom={FORMES_DE_THEME[axe].nom}
-              valeur={style[axe]}
-              options={enOptions(FORMES_DE_THEME[axe].choix)}
-              changer={(cle) => changer({ [axe]: cle })}
-            />
-          ))}
+          {(Object.keys(FORMES_DE_THEME) as Axe[])
+            .filter((axe) => axe !== "ornement" && axe !== "place")
+            .map((axe) => (
+              <Choix
+                key={axe}
+                nom={FORMES_DE_THEME[axe].nom}
+                valeur={style[axe]}
+                options={enOptions(FORMES_DE_THEME[axe].choix)}
+                changer={(cle) => changer({ [axe]: cle })}
+              />
+            ))}
         </div>
       </Groupe>
       <Groupe titre="Mesures">

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { DECORS } from "@/lib/decors";
 import { famille, type Police } from "@/lib/polices";
 
 export const FORMES_DE_THEME = {
@@ -32,7 +33,11 @@ export const FORMES_DE_THEME = {
   parcours: { nom: "Parcours", choix: { simple: "Simple", frise: "Ligne de temps", dates: "Dates à gauche" } },
   competences: { nom: "Compétences", choix: { texte: "Texte", etiquettes: "Étiquettes", cartes: "Cartes" } },
   puces: { nom: "Puces", choix: { rond: "Rond", tiret: "Tiret", carre: "Carré", aucune: "Aucune" } },
-  ornement: { nom: "Décor", choix: { aucun: "Aucun", lisere: "Liseré", cercle: "Cercle", arc: "Arc", cadre: "Cadre" } },
+  ornement: { nom: "Décor", choix: Object.fromEntries(Object.entries(DECORS).map(([cle, { nom }]) => [cle, nom])) },
+  place: {
+    nom: "Position du décor",
+    choix: { "haut-droite": "En haut à droite", "haut-gauche": "En haut à gauche", "bas-droite": "En bas à droite", "bas-gauche": "En bas à gauche" },
+  },
 } as const;
 
 export type Axe = keyof typeof FORMES_DE_THEME;
@@ -48,7 +53,17 @@ export type Mesure = keyof typeof MESURES;
 export type Couleurs = { teinte: string; accent: string; papier: string };
 export type Style = Record<Axe, string> &
   Record<Mesure, number> &
-  Couleurs & { modele: string; police: Police; titrage: Police; capitales: boolean; unePage: boolean };
+  Couleurs & {
+    modele: string;
+    police: Police;
+    titrage: Police;
+    capitales: boolean;
+    unePage: boolean;
+    decorTaille: number;
+    decorOpacite: number;
+    decorCouleur: string;
+    decorDouble: boolean;
+  };
 export type Theme = { cle: string; nom: string; genre: string; style: Style };
 
 export const BASE: Style = {
@@ -62,6 +77,11 @@ export const BASE: Style = {
   competences: "texte",
   puces: "rond",
   ornement: "aucun",
+  place: "haut-droite",
+  decorTaille: 1,
+  decorOpacite: 0,
+  decorCouleur: "",
+  decorDouble: false,
   taille: 1,
   espace: 1,
   marge: 1,

@@ -83,7 +83,11 @@ function deviner(points: Points, fins: Points): Partial<Style> {
 
 const LETTRES = Object.keys(POLICES);
 const valeurs = (axe: Axe) => Object.keys(FORMES_DE_THEME[axe].choix);
-const DETAILS = { parcours: ["simple", "frise"], ...Object.fromEntries((["competences", "puces", "ornement"] as Axe[]).map((axe) => [axe, valeurs(axe)])) };
+const DETAILS = {
+  parcours: ["simple", "frise"],
+  ornement: ["aucun", "lisere", "cadre"],
+  ...Object.fromEntries((["competences", "puces"] as Axe[]).map((axe) => [axe, valeurs(axe)])),
+};
 
 export async function lireImage(fichier: File): Promise<{ style: Style; apercu: string; choix: Record<string, string[]> }> {
   const { source, lettres } = await dessiner(fichier);

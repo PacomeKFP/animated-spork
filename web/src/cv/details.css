@@ -128,35 +128,6 @@
     background: currentcolor;
   }
 
-  &[data-ornement="lisere"] .ornement {
-    display: block;
-    inset: 0 auto 0 0;
-    width: 0.9em;
-    background: var(--accent);
-  }
-  &[data-ornement="cercle"] .ornement {
-    top: -9em;
-    right: -7em;
-    display: block;
-    width: 22em;
-    height: 22em;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--accent) 18%, var(--papier-cv));
-  }
-  &[data-ornement="arc"] .ornement {
-    right: -13em;
-    bottom: -13em;
-    display: block;
-    width: 26em;
-    height: 26em;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--accent) 20%, var(--papier-cv));
-  }
-  &[data-ornement="cadre"] .ornement {
-    inset: 1.1em;
-    display: block;
-    border: 1px solid var(--accent);
-  }
   &:not([data-ornement="aucun"]) :is(header, .corps, aside) {
     position: relative;
   }

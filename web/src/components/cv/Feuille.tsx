@@ -1,5 +1,6 @@
 import { memo, type Ref, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import EnTete from "@/components/cv/EnTete";
+import Ornement from "@/components/cv/Ornement";
 import Rubrique from "@/components/cv/Rubrique";
 import type { CvDocument, Place } from "@/lib/cv";
 import { attributs, variables } from "@/lib/styles";
@@ -85,7 +86,7 @@ function Feuille({ cv: document, figee, ref }: Props) {
         lang="fr"
         aria-label="CV"
       >
-        <i className="ornement" aria-hidden />
+        <Ornement style={cv.style} />
         <EnTete entete={cv.entete} />
         <div className="corps">{rubriques("corps")}</div>
         <aside>{rubriques("cote")}</aside>
