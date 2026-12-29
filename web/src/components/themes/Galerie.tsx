@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, startTransition, useEffect, useRef, useState } from "react";
 import Feuille from "@/components/cv/Feuille";
 import { Outil } from "@/components/ui/champs";
 import type { CvDocument } from "@/lib/cv";
@@ -12,12 +12,14 @@ function useVisible() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!zone.current) return;
-    const observateur = new IntersectionObserver(([{ isIntersecting }]) => isIntersecting && setVisible(true), { rootMargin: "300px" });
+    const observateur = new IntersectionObserver(([{ isIntersecting }]) => isIntersecting && startTransition(() => setVisible(true)), { rootMargin: "300px" });
     observateur.observe(zone.current);
     return () => observateur.disconnect();
   }, []);
   return { zone, visible };
 }
+
+const Miniature = memo(({ cv, style }: { cv: CvDocument; style: Style }) => <Feuille figee cv={{ ...cv, style }} />);
 
 type PropsVignette = { cv: CvDocument; theme: Theme; actif: boolean; choisir: (style: Style) => void; retirer?: () => void };
 
@@ -34,7 +36,7 @@ function Vignette({ cv, theme: { nom, style }, actif, choisir, retirer }: PropsV
             actif && "shadow-douce ring-3 ring-argile",
           )}
         >
-          {visible && <Feuille cv={{ ...cv, style }} />}
+          {visible && <Miniature cv={cv} style={style} />}
         </span>
         <span className={cn("mt-2 block px-1 text-sm", actif && "font-medium")}>{nom}</span>
       </button>
@@ -69,6 +71,7 @@ type Props = { cv: CvDocument; persos: Theme[]; choisir: (style: Style) => void;
 
 export default function Galerie({ cv, persos, choisir, retirer }: Props) {
   const [genre, filtrer] = useState("Tous");
+  const [modele] = useState(cv);
   const tous = [...persos, ...THEMES];
   const effacer = ({ cle, genre: rayon }: Theme) => (rayon === "Mes thèmes" ? () => retirer(cle) : undefined);
   return (
@@ -78,7 +81,7 @@ export default function Galerie({ cv, persos, choisir, retirer }: Props) {
         {tous
           .filter((theme) => genre === "Tous" || theme.genre === genre)
           .map((theme) => (
-            <Vignette key={theme.cle} cv={cv} theme={theme} actif={cv.style.modele === theme.cle} choisir={choisir} retirer={effacer(theme)} />
+            <Vignette key={theme.cle} cv={modele} theme={theme} actif={cv.style.modele === theme.cle} choisir={choisir} retirer={effacer(theme)} />
           ))}
       </div>
     </section>

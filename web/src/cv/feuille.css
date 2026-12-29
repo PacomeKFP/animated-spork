@@ -65,7 +65,7 @@
   }
   h1 {
     color: var(--teinte);
-    font-size: 3em;
+    font-size: calc(3em * var(--titre, 1));
     font-weight: 700;
     line-height: 1.08;
     text-wrap: balance;
@@ -204,4 +204,10 @@
 
 .feuille [contenteditable]:focus {
   box-shadow: 0 0 0 3px #d58a7788;
+}
+
+.sur-place .feuille :is(li, .lieu, time, .ligne, .disponibilite, .coordonnees > span):has(> [contenteditable]:empty:not(:focus)) {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }

@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { memo, useContext } from "react";
 import Texte from "@/components/cv/Texte";
 import type { Entete } from "@/lib/cv";
 import { Redaction, viser } from "@/lib/redaction";
@@ -35,7 +35,7 @@ function Coordonnees({ lignes }: { lignes: string[] }) {
 
 const INVITES = { titre: "Métier visé", nom: "Prénom et nom", disponibilite: "Disponibilité" };
 
-export default function EnTete({ entete }: { entete: Entete }) {
+function EnTete({ entete }: { entete: Entete }) {
   const redige = useContext(Redaction);
   const champ = (nom: keyof typeof INVITES) => (
     <Texte
@@ -59,3 +59,5 @@ export default function EnTete({ entete }: { entete: Entete }) {
     </header>
   );
 }
+
+export default memo(EnTete);

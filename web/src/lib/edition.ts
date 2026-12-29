@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
+import { conserver } from "@/lib/conserver";
 import { type Cv, type CvDocument, composer, type Element, type Entete, type Section } from "@/lib/cv";
 import { estStage, type Offre, type Profil } from "@/lib/donnees";
+import { consigner, type Etat, lirePile, voyager } from "@/lib/historique";
 import { ecrire, lireFiche, useFiche } from "@/lib/memoire";
-import type { Style } from "@/lib/styles";
+import type { Style, Theme } from "@/lib/styles";
 
 type Contrat = "stage" | "emploi";
 export type Commun = {
@@ -15,7 +17,6 @@ export type Recette = (cv: CvDocument) => void;
 export type Modifier = (recette: Recette) => void;
 
 const RIEN: Commun = {};
-const REGROUPEMENT = 800;
 
 export const nature = (offre: Offre): Contrat => (estStage(offre) ? "stage" : "emploi");
 
@@ -44,7 +45,7 @@ function fusionner(cv: CvDocument, commun: Commun, contrat: Contrat): CvDocument
   };
 }
 
-function partager({ cle, offres }: Profil, morceau: Commun) {
+export function partager({ cle, offres }: Profil, morceau: Commun) {
   const ancien = lireFiche(`commun-${cle}`, RIEN);
   const sections = [...(ancien.sections ?? []).filter(({ id }) => !morceau.sections?.some((section) => section.id === id)), ...(morceau.sections ?? [])];
   const disponibilite = { ...ancien.disponibilite, ...morceau.disponibilite };
@@ -55,45 +56,43 @@ function partager({ cle, offres }: Profil, morceau: Commun) {
   }
 }
 
-type Etat = CvDocument | null;
-
-function useHistorique(present: Etat, enregistrer: (etat: Etat) => void) {
-  const [passe, setPasse] = useState<Etat[]>([]);
-  const [futur, setFutur] = useState<Etat[]>([]);
-  const dernier = useRef(0);
-  const poser = (etat: Etat) => {
-    if (Date.now() - dernier.current > REGROUPEMENT) setPasse([...passe, present].slice(-60));
-    dernier.current = Date.now();
-    setFutur([]);
-    enregistrer(etat);
-  };
-  const voyager = (source: Etat[], retirer: typeof setPasse, ajouter: typeof setFutur) => () => {
-    dernier.current = 0;
-    retirer(source.slice(0, -1));
-    ajouter((pile) => [...pile, present]);
-    enregistrer(source[source.length - 1]);
-  };
+export function useDocument(cle: string, propose: CvDocument) {
+  const [garde] = useFiche<Etat>(cle, null);
+  const actions = useMemo(() => {
+    const present = () => lireFiche<Etat>(cle, null);
+    const poser = (etat: Etat) => {
+      consigner(cle, present());
+      ecrire(cle, etat);
+    };
+    const modifier: Modifier = (recette) => {
+      const actuel = present() ?? propose;
+      const copie = structuredClone(actuel);
+      recette(copie);
+      poser(conserver(actuel, copie));
+    };
+    const revenir = (sens: "passe" | "futur") => () => ecrire(cle, voyager(cle, present(), sens));
+    return { modifier, annuler: revenir("passe"), refaire: revenir("futur"), reinitialiser: () => poser(null) };
+  }, [cle, propose]);
+  const { passe, futur } = lirePile(cle);
   return {
-    poser,
-    annuler: passe.length ? voyager(passe, setPasse, setFutur) : undefined,
-    refaire: futur.length ? voyager(futur, setFutur, setPasse) : undefined,
+    cv: garde ?? propose,
+    modifier: actions.modifier,
+    annuler: passe.length ? actions.annuler : undefined,
+    refaire: futur.length ? actions.refaire : undefined,
+    reinitialiser: garde ? actions.reinitialiser : undefined,
   };
 }
 
 export function useCv(profil: Profil, source: Cv, offre: Offre) {
-  const contrat = nature(offre);
   const [commun] = useFiche(`commun-${profil.cle}`, RIEN);
-  const [garde, garder] = useFiche<Etat>(`cv-${offre.id}`, null);
   const propose = useMemo(() => fusionner(composer(source, offre), commun, nature(offre)), [source, offre, commun]);
-  const { poser, annuler, refaire } = useHistorique(garde, garder);
-  const cv = garde ?? propose;
-  const modifier: Modifier = (recette) => {
-    const copie = structuredClone(cv);
-    recette(copie);
-    poser(copie);
-  };
-  const reinitialiser = garde ? () => poser(null) : undefined;
-  return { cv, contrat, themes: profil.themes, modifier, annuler, refaire, reinitialiser, partager: (morceau: Commun) => partager(profil, morceau) };
+  const edition = useDocument(`cv-${offre.id}`, propose);
+  return { ...edition, propose, contrat: nature(offre), themes: profil.themes, partager: (morceau: Commun) => partager(profil, morceau) };
 }
 
-export type Edition = ReturnType<typeof useCv>;
+export type Edition = ReturnType<typeof useDocument> & {
+  propose: CvDocument;
+  contrat: Contrat;
+  themes: Theme[];
+  partager?: (morceau: Commun) => void;
+};

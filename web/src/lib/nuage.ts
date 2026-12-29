@@ -1,4 +1,4 @@
-import { annoncer, brancher, type Fiche, fiches, ouvrir } from "@/lib/memoire";
+import { annoncer, brancher, type Fiche, fiches, ouvrir, vider } from "@/lib/memoire";
 import { appeler } from "@/lib/session";
 
 const PAUSE = 700;
@@ -29,7 +29,10 @@ export function synchroniser(personne: string, notes: Record<string, Fiche>) {
   const enAvance = ouvrir(personne, notes);
   brancher(programmer);
   enAvance.forEach(programmer);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) [...minuteurs.keys()].forEach(envoyer);
-  });
+  const toutEnvoyer = () => {
+    vider();
+    [...minuteurs.keys()].forEach(envoyer);
+  };
+  document.addEventListener("visibilitychange", () => document.hidden && toutEnvoyer());
+  addEventListener("pagehide", toutEnvoyer);
 }

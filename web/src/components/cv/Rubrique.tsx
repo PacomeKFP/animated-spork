@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { memo, useContext } from "react";
 import Texte, { type Suite } from "@/components/cv/Texte";
 import { type Element, FORMES, type Section } from "@/lib/cv";
 import { dansElement, dansSection } from "@/lib/edition";
@@ -76,7 +76,7 @@ function Etape(props: Props) {
   );
 }
 
-export default function Rubrique({ section }: { section: Section }) {
+function Rubrique({ section }: { section: Section }) {
   const { id, titre, forme, elements, place, cadre } = section;
   const redige = useContext(Redaction);
   const renommer = (texte: string) =>
@@ -100,3 +100,5 @@ export default function Rubrique({ section }: { section: Section }) {
     </section>
   );
 }
+
+export default memo(Rubrique);

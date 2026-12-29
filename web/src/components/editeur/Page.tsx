@@ -1,71 +1,74 @@
-import { type PointerEvent, type RefObject, type SyntheticEvent, useRef, useState } from "react";
+import { cn } from "cn";
+import { type RefObject, type SyntheticEvent, useLayoutEffect, useRef, useState } from "react";
 import Feuille from "@/components/cv/Feuille";
 import MiseEnForme from "@/components/editeur/MiseEnForme";
 import Poignee from "@/components/editeur/Poignee";
-import { type Cible, chercherDepot, type Depot, deposer, glisser } from "@/lib/deplacement";
-import type { Edition } from "@/lib/edition";
+import type { Cible } from "@/lib/deplacement";
+import type { Edition, Modifier } from "@/lib/edition";
+import { glisserDepuis, relever } from "@/lib/glissement";
 import { Redaction } from "@/lib/redaction";
+import { trouver, useDeplacement } from "@/lib/transport";
 
-type Survol = Cible & { gauche: number; haut: number };
-
-function reperer(element: EventTarget, cadre: DOMRect): Survol | null {
-  if (!(element instanceof Element)) return null;
-  const rubrique = element.closest<HTMLElement>("section[data-rubrique]");
+function reperer(element: EventTarget): Cible | null {
+  const rubrique = element instanceof Element && element.closest<HTMLElement>("section[data-rubrique]");
   if (!rubrique) return null;
-  const bloc = element.closest<HTMLElement>("[data-bloc]");
-  const { right, top } = (bloc ?? rubrique).getBoundingClientRect();
-  return { rubrique: rubrique.dataset.rubrique as string, bloc: bloc?.dataset.bloc, gauche: right - cadre.left, haut: top - cadre.top };
+  return { rubrique: rubrique.dataset.rubrique as string, bloc: element.closest<HTMLElement>("[data-bloc]")?.dataset.bloc };
 }
 
-function useDeplacement({ cv, modifier }: Edition, feuille: RefObject<HTMLElement | null>) {
-  const [depot, setDepot] = useState<Depot | null>(null);
-  const saisir = (cible: Cible) => (depart: PointerEvent) => {
-    const page = feuille.current;
-    if (!page) return;
-    depart.preventDefault();
-    const libre = cv.sections.find(({ id }) => id === cible.rubrique)?.place === "libre" && !cible.bloc;
-    let vise: Depot | null = null;
-    const bouger = ({ clientX, clientY }: globalThis.PointerEvent) => {
-      vise = libre ? null : chercherDepot(page, cible, clientX, clientY);
-      setDepot(vise);
-    };
-    const lacher = ({ clientX, clientY }: globalThis.PointerEvent) => {
-      removeEventListener("pointermove", bouger);
-      setDepot(null);
-      const part = 100 / page.offsetWidth;
-      const recette = libre ? glisser(cible.rubrique, (clientX - depart.clientX) * part, (clientY - depart.clientY) * part) : vise && deposer(cible, vise);
-      if (recette) modifier(recette);
-    };
-    addEventListener("pointermove", bouger);
-    addEventListener("pointerup", lacher, { once: true });
+function useGlissement({ cv, modifier }: Edition, feuille: RefObject<HTMLElement | null>): Modifier {
+  const avant = useRef<ReturnType<typeof relever> | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: chaque nouvelle version du CV peut déplacer des blocs
+  useLayoutEffect(() => {
+    if (avant.current && feuille.current) glisserDepuis(feuille.current, avant.current);
+    avant.current = null;
+  }, [cv, feuille]);
+  return (recette) => {
+    avant.current = feuille.current && relever(feuille.current);
+    modifier(recette);
   };
-  return { depot, saisir };
 }
 
-export default function Page({ edition, suivre }: { edition: Edition; suivre: (rubrique: string) => void }) {
+function useSurvol({ cv }: Edition, cadre: RefObject<HTMLElement | null>) {
+  const [cible, setCible] = useState<Cible | null>(null);
+  const outils = useRef<HTMLDivElement>(null);
+  const viser = ({ target }: SyntheticEvent) => {
+    const trouvee = reperer(target);
+    if (trouvee && (trouvee.rubrique !== cible?.rubrique || trouvee.bloc !== cible.bloc)) setCible(trouvee);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: la position suit chaque nouvelle version du CV
+  useLayoutEffect(() => {
+    const objet = cible && cadre.current && trouver(cadre.current, cible);
+    if (!objet || !outils.current || !cadre.current) return;
+    const [bloc, page] = [objet.getBoundingClientRect(), cadre.current.getBoundingClientRect()];
+    outils.current.style.transform = `translate(calc(${bloc.right - page.left}px - 100%), calc(${bloc.top - page.top}px - 85%))`;
+  }, [cible, cv, cadre]);
+  return { cible, outils, viser, quitter: () => setCible(null) };
+}
+
+type Props = { edition: Edition; suivre?: (rubrique: string) => void; className?: string };
+
+export default function Page({ edition, suivre, className }: Props) {
   const cadre = useRef<HTMLDivElement>(null);
   const feuille = useRef<HTMLElement>(null);
-  const [survol, setSurvol] = useState<Survol | null>(null);
-  const { depot, saisir } = useDeplacement(edition, feuille);
-  const viser = ({ target }: SyntheticEvent) => {
-    const trouve = cadre.current && reperer(target, cadre.current.getBoundingClientRect());
-    if (trouve) setSurvol(trouve);
-  };
+  const deplacer = useGlissement(edition, feuille);
+  const { cible, outils, viser, quitter } = useSurvol(edition, cadre);
+  const { marque, etiquette, saisir } = useDeplacement(edition.cv, deplacer, feuille);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: suivi du survol pour placer les outils
-    <div ref={cadre} className="relative mx-auto w-full max-w-4xl min-w-176" onMouseMove={viser} onMouseLeave={() => setSurvol(null)} onFocus={viser}>
+    <div ref={cadre} className={cn("relative mx-auto w-full", className)} onMouseOver={viser} onMouseLeave={quitter} onFocus={viser}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: ouvre les réglages de la rubrique touchée */}
-      <div onFocus={({ target }) => suivre(target.closest<HTMLElement>("[data-rubrique]")?.dataset.rubrique ?? "")}>
+      <div onFocus={({ target }) => suivre?.(target.closest<HTMLElement>("[data-rubrique]")?.dataset.rubrique ?? "")}>
         <Redaction value={edition.modifier}>
           <Feuille ref={feuille} cv={edition.cv} />
         </Redaction>
       </div>
-      {survol && (
-        <div className="absolute z-20 -translate-x-full -translate-y-[85%]" style={{ left: survol.gauche, top: survol.haut }}>
-          <Poignee cible={survol} cv={edition.cv} modifier={edition.modifier} saisir={saisir(survol)} />
+      {cible && (
+        <div ref={outils} className="absolute top-0 left-0 z-20">
+          <Poignee cible={cible} cv={edition.cv} modifier={deplacer} saisir={saisir(cible)} />
         </div>
       )}
-      {depot && <div className="fixed z-30 h-1 rounded-full bg-argile" style={{ left: depot.x, top: depot.y - 2, width: depot.l }} />}
+      <div ref={marque} hidden className="pointer-events-none fixed top-0 left-0 z-30 h-1 rounded-full bg-argile" />
+      <div ref={etiquette} hidden className="bulle pointer-events-none fixed top-0 left-0 max-w-64 truncate rounded-full! px-4! py-2! text-sm font-medium" />
       <MiseEnForme />
     </div>
   );

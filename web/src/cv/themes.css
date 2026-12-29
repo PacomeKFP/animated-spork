@@ -86,7 +86,7 @@
     }
   }
 
-  &[data-entete="centre"] {
+  &:is([data-entete="centre"], [data-alignement="centre"]) {
     header {
       flex-direction: column;
       gap: 1em;
@@ -147,7 +147,7 @@
       padding-top: var(--m);
     }
     h1 {
-      font-size: 2.3em;
+      font-size: calc(2.3em * max(var(--titre, 1), 0.9));
     }
     h2 {
       display: block;
