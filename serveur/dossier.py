@@ -24,7 +24,7 @@ def contrats_vises(texte, objectif):
 
 def ebaucher(fiche, lu, texte, mots):
     recherche = {"contrats": contrats_vises(texte, fiche["objectif"]), "mots": mots, "exclus": []}
-    communs = {"quete": fiche["objectif"][:70], "points": [], "recherche": recherche, "cv": None, "offres": [], "analyses": {}, "contacts": {}}
+    communs = {"quete": fiche["objectif"][:70], "recherche": recherche, "cv": None, "offres": [], "analyses": {}, "contacts": {}}
     return {"nom": fiche["nom"], "accord": fiche["accord"], "identite": lu["identite"]} | communs
 
 
@@ -51,7 +51,6 @@ def constituer(generer, texte, fiche, lu):
     return {
         "nom": recu.identite.nom or fiche["nom"],
         "quete": orientation.quete,
-        "points": [point.model_dump() for point in orientation.points],
         "recherche": orientation.recherche.model_dump(),
         "cv": composer_cv(recu, orientation, lu, texte),
     }

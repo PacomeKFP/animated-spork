@@ -57,11 +57,6 @@ class CvLu(BaseModel):
     competences: liste(Competence, 3, 12)
 
 
-class Conseil(BaseModel):
-    constat: str
-    action: str
-
-
 class Famille(BaseModel):
     nom: str
     profil: str
@@ -75,13 +70,16 @@ class Recherche(BaseModel):
 
 class Orientation(BaseModel):
     quete: str
-    points: liste(Conseil, 2, 4)
     familles: liste(Famille, 2, 4)
     recherche: Recherche
 
 
 class Profils(BaseModel):
     profils: liste(str, 1, 12)
+
+
+class Intitules(BaseModel):
+    intitules: liste(str, 1, 15)
 
 
 class Texte(BaseModel):

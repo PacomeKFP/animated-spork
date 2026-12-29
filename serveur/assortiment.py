@@ -1,23 +1,14 @@
 """Assortiment du CV à chaque offre par similarité : métier, compétences, ordre des réalisations."""
 
-import re
-
+from serveur.intitules import alleger, intituler
 from serveur.lecture import relever
 from serveur.sens import encoder
 from serveur.textes import raccourcir
 
-NATURE = re.compile(r"^\W*(?:stage|stagiaire|alternance|alternante?)\b\W*(?:en\s|de\s)?|\W+(?:stage|alternance|intern)\W*$", re.I)
-GENRE = re.compile(r"\s*[-–(]?\s*\b[FHM]\s?/\s?[FHMD](\s?/\s?[XD])?\b\)?", re.I)
-
-
-def intituler(titre):
-    court = NATURE.sub("", GENRE.sub("", titre)).strip(" -–:(")[:80] or titre
-    return court[:1].upper() + court[1:]
-
 
 def saluer(offre, faits, nom):
     fait = next((fait for fait in faits if len(fait) < 130), "")
-    base = f"Bonjour, je candidate au poste « {intituler(offre['titre'])} ». {fait} Quelles sont les priorités des premiers mois ? {nom.split()[0]}"
+    base = f"Bonjour, je candidate au poste « {alleger(offre['titre'])[:80]} ». {fait} Quelles sont les priorités des premiers mois ? {nom.split()[0]}"
     return raccourcir(base, 300)
 
 
@@ -39,7 +30,7 @@ def adapter(offre, contenu, lignes, famille, savoirs, proximites):
     faits = [lignes[rang][2] for rang in rangs if len(lignes[rang][2]) < 190][:2]
     analyse |= {
         "famille": famille,
-        "titre_cv": intituler(offre["titre"]),
+        "titre_cv": analyse["titre_cv"] if analyse.get("intitule") else intituler(offre["titre"], cv["familles"][famille]["nom"]),
         "cles": [list(cv["competences"])[rang] for rang in (-savoirs).argsort()[:5]],
         "forces": analyse["forces"][:1] + faits,
         "ordre": ordonner(cv, lignes, rangs),
