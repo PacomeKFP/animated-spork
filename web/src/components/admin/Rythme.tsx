@@ -25,7 +25,7 @@ export default function Rythme({ rythme, recharger }: { rythme: string; recharge
     <section className="carte flex flex-wrap items-end gap-4 p-5">
       <div className="min-w-0 flex-1 basis-64">
         <h2 className="font-rond text-xl font-bold">Nouvelles offres</h2>
-        <p className="text-sm text-douce">{message || "Après le relevé de 5 h, la recherche se relance pour chaque personne selon ce rythme."}</p>
+        <p className="text-sm text-douce">{message || "Choisis quand la recherche se relance pour chaque personne."}</p>
       </div>
       <div className="w-60">
         <Choix nom="Recherche automatique" options={RYTHMES} valeur={rythme} changer={regler} />

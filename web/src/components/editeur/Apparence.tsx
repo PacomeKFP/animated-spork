@@ -30,7 +30,7 @@ export default function Apparence({ edition, collection }: { edition: Edition; c
       {partager && (
         <Partage
           nom="Utiliser ce style dans tous les CV"
-          precision="Le thème, les couleurs, les polices et les espacements seront repris dans tous les CV. Les textes ne changent pas."
+          precision="Tous les CV prendront cette apparence en gardant leurs textes."
           partager={() => partager({ style })}
         />
       )}

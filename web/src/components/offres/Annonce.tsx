@@ -17,7 +17,7 @@ function Rendu({ bloc }: { bloc: Bloc }) {
 
 export default function Annonce({ offre }: { offre: Offre }) {
   return (
-    <div className="max-w-2xl space-y-3 leading-relaxed">
+    <div className="mx-auto max-w-3xl space-y-3 leading-relaxed">
       {decouper(offre.description).map((bloc, rang) => (
         <Rendu key={`${rang}-${bloc.type}`} bloc={bloc} />
       ))}

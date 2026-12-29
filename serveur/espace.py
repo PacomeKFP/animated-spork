@@ -17,7 +17,7 @@ from serveur.tri import est_double
 
 REDIGEES = 10
 PRUDENCE = 0.75
-INTITULE_SEUL = "Note calculée sur l'intitulé seul, à confirmer en lisant l'annonce sur son site"
+INTITULE_SEUL = "Annonce à lire sur son site avant de postuler, seul son intitulé est connu ici"
 
 
 class Espace:
@@ -68,7 +68,7 @@ class Espace:
         analyses = self.contenu["analyses"]
         attente = [offre for offre in self.contenu["offres"] if analyses.get(offre["id"][:8], {}).get("redige") is False and not offre.get("apercu")]
         meilleures = sorted(attente, key=lambda offre: -sum(analyses[offre["id"][:8]]["notes"][:2]))[:REDIGEES]
-        self.suivre("textes", f"Profil et message pour les {len(meilleures)} offres les plus proches")
+        self.suivre("textes", f"Adaptation aux {len(meilleures)} offres les plus proches")
         with ThreadPoolExecutor(1) as equipe:
             intitules = equipe.submit(self.intituler)
             textes = rediger(self.generer, meilleures, self.texte, self.contenu)
@@ -85,7 +85,7 @@ class Espace:
         return [offre for offre in self.contenu["offres"] if self.neuf or analyses.get(offre["id"][:8], {}).get("redige") is False]
 
     def structurer(self, promesse):
-        self.suivre("metiers", "Le modèle d'IA met le CV en forme et précise les métiers")
+        self.suivre("metiers", "Mise en forme du CV et choix des métiers")
         if promesse:
             self.contenu |= promesse.result()
         else:

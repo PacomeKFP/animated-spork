@@ -37,7 +37,7 @@ export default function EnTeteReglages({ edition: { cv, modifier, partager, cont
       {partager && (
         <Partage
           nom="Reprendre dans tous les CV"
-          precision={`Nom, coordonnées et photo seront repris partout, la disponibilité dans les CV pour ${contrat === "stage" ? "les stages" : "les emplois"}. Le métier visé reste propre à chaque offre.`}
+          precision={`Le nom, les coordonnées, la photo et la disponibilité pour ${contrat === "stage" ? "les stages" : "les emplois"} seront repris, sans changer le métier visé.`}
           partager={() => partager({ entete: { nom, coordonnees, photo }, disponibilite: { [contrat]: disponibilite } })}
         />
       )}

@@ -6,9 +6,9 @@ import type { Edition } from "@/lib/edition";
 import { appeler, signaler } from "@/lib/session";
 import { useTravail } from "@/lib/travaux";
 
-const ATTENTE = "Tu peux changer de page, le résultat arrivera ici. Le modèle s'éteint entre deux demandes : compte une à deux minutes s'il doit redémarrer.";
+const ATTENTE = "Tu peux continuer à parcourir les offres pendant ce temps.";
 
-const SUR_SITE = "Cette annonce se lit seulement sur son site : l'IA ne peut pas y adapter le texte.";
+const SUR_SITE = "Ouvre l'annonce sur son site pour adapter ton CV à ses missions.";
 
 const profilDe = ({ sections }: Edition["cv"]) => sections.find(({ id }) => id === "profil")?.elements[0]?.lignes[0];
 
@@ -36,14 +36,10 @@ export default function Redaction({ offre, edition }: { offre: Offre; edition: E
       return "";
     });
   if (occupe || enRedaction(offre)) {
-    return <Attente titre="L'IA adapte le CV à cette offre" detail={ATTENTE} depuis={occupe ? depuis : (offre.tache?.depuis ?? 0) * 1000} />;
+    return <Attente titre="Ton CV s'adapte à cette offre" detail={ATTENTE} depuis={occupe ? depuis : (offre.tache?.depuis ?? 0) * 1000} />;
   }
-  const echec = message || (offre.tache?.etape === "echec" ? "L'adaptation n'a pas abouti. Tu peux la relancer." : "");
-  const constat = offre.apercu
-    ? SUR_SITE
-    : offre.redige
-      ? "Intitulé, profil et message adaptés à cette offre."
-      : "Le profil vient de ton CV. L'IA peut l'adapter à cette offre.";
+  const echec = message || (offre.tache?.etape === "echec" ? "L'adaptation a échoué, relance-la dans un instant." : "");
+  const constat = offre.apercu ? SUR_SITE : offre.redige ? "Ton CV est adapté à cette offre." : "Laisse l'IA adapter ton profil aux missions de cette offre.";
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl bg-lilas-pale/60 px-4 py-3">
       <p className="flex flex-1 basis-56 items-center gap-2 text-sm">
@@ -52,7 +48,7 @@ export default function Redaction({ offre, edition }: { offre: Offre; edition: E
       <Reprendre offre={offre} edition={edition} />
       {!offre.apercu && (
         <Button genre={offre.redige ? "nu" : "doux"} taille="moyen" onClick={adapter}>
-          <Sparkles /> {offre.redige ? "Réécrire" : "Adapter à cette offre"}
+          <Sparkles /> {offre.redige ? "Réécrire" : "Adapter mon CV"}
         </Button>
       )}
     </div>

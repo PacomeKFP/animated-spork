@@ -32,7 +32,7 @@ function Adapte({ profil, source, offre }: { profil: Profil; source: Cv; offre: 
       <div className="mx-auto max-w-4xl space-y-4">
         <Redaction offre={offre} edition={edition} />
         <div className="flex flex-wrap items-center gap-2">
-          <p className="flex-1 basis-40 text-sm text-douce">Clique dans la page pour la modifier.</p>
+          <p className="flex-1 basis-40 text-sm text-douce">Clique sur le CV pour le modifier</p>
           <Dialog.Trigger asChild>
             <Button genre="doux" taille="moyen">
               <Maximize2 /> Thème et rubriques
@@ -52,5 +52,5 @@ function Adapte({ profil, source, offre }: { profil: Profil; source: Cv; offre: 
 
 export default function CvAdapte({ profil, offre }: { profil: Profil; offre: Offre }) {
   if (profil.cv) return <Adapte profil={profil} source={profil.cv} offre={offre} />;
-  return <p className="rounded-3xl bg-voile p-5 text-douce">Ton CV est en cours de mise en forme. Il s'affichera ici dans un instant.</p>;
+  return <p className="rounded-3xl bg-voile p-5 text-douce">Ton CV s'affichera ici dès qu'il sera prêt.</p>;
 }

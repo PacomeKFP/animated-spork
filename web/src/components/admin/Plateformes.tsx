@@ -10,9 +10,9 @@ import { appeler } from "@/lib/session";
 type Commun = { recharger: () => Promise<void> };
 
 const GROUPES = [
-  { genre: "catalogue", titre: "Catalogues complets", detail: "Toutes les offres publiées sont relevées chaque nuit, puis triées pour chaque personne." },
-  { genre: "recherche", titre: "Recherches en direct", detail: "Interrogées au moment où une personne est ajoutée ou actualisée." },
-  { genre: "cle", titre: "Accès gratuit sur inscription", detail: "Une clé gratuite, à demander sur leur site, ouvre ces plateformes." },
+  { genre: "catalogue", titre: "Catalogues complets", detail: "Leurs offres sont relevées chaque nuit" },
+  { genre: "recherche", titre: "Recherches en direct", detail: "Consultées à chaque recherche" },
+  { genre: "cle", titre: "Accès gratuit sur inscription", detail: "S'ouvrent avec une clé gratuite, à demander sur leur site" },
 ];
 const nombre = (valeur: number) => valeur.toLocaleString("fr-FR");
 
@@ -33,7 +33,7 @@ function Acces({ plateforme, recharger }: Commun & { plateforme: Plateforme }) {
         type="password"
         valeur={acces.secret}
         changer={(secret) => setAcces({ ...acces, secret })}
-        aide={plateforme.ouverte ? "Une clé est enregistrée. Laisse vide pour la garder." : "Chiffrée sur le serveur, jamais réaffichée."}
+        aide={plateforme.ouverte ? "Laisse vide pour garder la clé enregistrée" : "Enregistrée chiffrée, elle ne sera plus affichée"}
       />
       <div className="flex items-center gap-3 sm:col-span-2">
         <Button taille="moyen" disabled={occupe} onClick={enregistrer}>
@@ -80,7 +80,7 @@ function Tete({ plateformes: { ouvertes, date }, recharger }: Commun & { platefo
     lancer(async () => {
       await appeler("/api/admin/catalogue", "POST");
       await recharger();
-      return "Relevé lancé, environ 4 minutes.";
+      return "Relevé lancé.";
     });
   return (
     <section className="carte flex flex-wrap items-center gap-5 bg-linear-to-br from-mousse-pale to-papier p-6">
@@ -116,7 +116,7 @@ export default function Plateformes({ plateformes, recharger }: Commun & { plate
         </section>
       ))}
       <section className="carte p-6">
-        <h3 className="font-rond text-xl font-bold">Plateformes qui refusent les serveurs</h3>
+        <h3 className="font-rond text-xl font-bold">Plateformes à consulter soi-même</h3>
         <p className="mt-0.5 mb-4 text-sm text-douce">
           Une annonce repérée chez elles peut être collée depuis la page Personnes. Les stages de HelloWork arrivent par 1jeune1solution.
         </p>

@@ -17,7 +17,7 @@ const SANS_LIEN = { titre: "Lien personnel nécessaire", detail: "Ouvre l'applic
 function decrire(espace: Espace): Vue {
   const { etat, contenu } = espace;
   const profil = contenu?.offres.length ? construire(espace, contenu) : undefined;
-  if (enCours(etat)) return { profil, etat, titre: "Ton espace se prépare", detail: "Les offres s'affichent dès qu'elles sont comparées à ton CV." };
+  if (enCours(etat)) return { profil, etat, titre: "Ton espace se prépare", detail: "Les premières offres arrivent." };
   if (etat.etape === "erreur") return { profil, etat, titre: "Préparation interrompue", detail: "Préviens la personne qui t'a envoyé ce lien." };
   return { profil, etat, titre: `Bonjour ${contenu?.nom ?? ""}`, detail: "Aucune offre ne correspond pour le moment." };
 }

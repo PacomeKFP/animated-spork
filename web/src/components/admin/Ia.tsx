@@ -12,9 +12,9 @@ const MOTEURS = [
     cle: "interne",
     Icone: Cpu,
     nom: "Modèle interne sur Modal",
-    detail: "Gemma 4 26B, mélange d'experts en 4 bits, sur un petit GPU L4. Il traite 12 demandes à la fois et s'éteint après 30 secondes sans demande.",
+    detail: "Gemma 4, hébergé avec le site et payé à l'usage",
   },
-  { cle: "api", Icone: KeyRound, nom: "API avec ma clé", detail: "Toute API au format OpenAI : OpenRouter, Mistral, OpenAI et d'autres." },
+  { cle: "api", Icone: KeyRound, nom: "API avec ma clé", detail: "OpenRouter, Mistral, OpenAI ou un service compatible" },
 ] as const;
 const QUANTITES = enOptions({ 30: "30 offres", 50: "50 offres", 80: "80 offres", 120: "120 offres", 200: "200 offres" });
 
@@ -42,11 +42,11 @@ function Moteurs({ actif, choisir }: { actif: string; choisir: (moteur: Reglage[
 }
 
 function ChampsApi({ ia, modifier }: { ia: Reglage; modifier: (morceau: Partial<Reglage>) => void }) {
-  const aide = ia.cle_presente ? "Une clé est enregistrée. Laisse vide pour la garder." : "Chiffrée sur le serveur et jamais réaffichée.";
+  const aide = ia.cle_presente ? "Laisse vide pour garder la clé enregistrée" : "Enregistrée chiffrée, elle ne sera plus affichée";
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Champ nom="Adresse de l'API" valeur={ia.adresse} changer={(adresse) => modifier({ adresse })} />
-      <Champ nom="Modèle" valeur={ia.modele} changer={(modele) => modifier({ modele })} aide="Le nom exact donné par le fournisseur." />
+      <Champ nom="Modèle" valeur={ia.modele} changer={(modele) => modifier({ modele })} aide="Le nom exact donné par le fournisseur" />
       <Champ nom="Clé d'API" type="password" valeur={ia.cle} changer={(cle) => modifier({ cle })} aide={aide} />
     </div>
   );
@@ -63,13 +63,13 @@ export default function Ia({ initiale, recharger }: { initiale: Reglage; recharg
       await recharger();
       if (ia.moteur === "interne") return "Réglages enregistrés.";
       await appeler("/api/admin/ia/essai", "POST");
-      return "Réglages enregistrés. Le modèle répond.";
+      return "Réglages enregistrés, le modèle répond.";
     });
   return (
     <section className="carte space-y-6 p-6">
       <div>
         <h2 className="font-rond text-2xl font-bold">Modèle d'IA</h2>
-        <p className="mt-1 text-douce">Il met le CV en forme et écrit les textes. Le tri, les notes et les points de vigilance sont calculés sans lui.</p>
+        <p className="mt-1 text-douce">Il met les CV en forme et adapte leurs textes à chaque offre.</p>
       </div>
       <Moteurs actif={ia.moteur} choisir={(moteur) => modifier({ moteur })} />
       {ia.moteur === "api" && <ChampsApi ia={ia} modifier={modifier} />}

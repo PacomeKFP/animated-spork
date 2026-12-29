@@ -28,7 +28,7 @@ class Preparation(Espace):
 
     def chercher(self, maximum, etape="offres"):
         recherche = self.contenu["recherche"]
-        self.suivre(etape, f"Tri de {len(self.catalogue)} intitulés et de {len(self.fonctions)} plateformes en direct")
+        self.suivre(etape, f"Tri de {len(self.catalogue)} offres")
         directes = interroger(self.fonctions, recherche)
         proches = [presenter(ligne) for ligne in filtrer(self.catalogue, recherche, PRETRI)]
         self.lues = len(self.catalogue) + len(directes)
@@ -59,7 +59,7 @@ class Preparation(Espace):
             self.lire_offres(self.chercher(self.maximum - self.maximum // 2, "metiers"), "metiers")
         self.ecrire_textes()
         self.enregistrer()
-        self.suivre("pret", "Annonce ajoutée" if collee else f"{len(self.contenu['offres'])} offres, {self.lues} intitulés parcourus")
+        self.suivre("pret", "Annonce ajoutée" if collee else f"{len(self.contenu['offres'])} offres, {self.lues} annonces parcourues")
 
 
 def preparer(stockage, cle, generer, maximum, collee=None):

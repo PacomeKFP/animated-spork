@@ -28,7 +28,7 @@ export default function AjoutAnnonce({ cle, recharger, fermer }: Props) {
       <Choix nom="Contrat" options={CONTRATS} {...champ("contrat")} />
       <div className="space-y-4 sm:col-span-2">
         <Champ nom="Lien de l'annonce" {...champ("url")} />
-        <Texte nom="Texte de l'annonce" {...champ("description")} aide="Au moins 200 caractères. Utile pour JobTeaser, dont les pages refusent les serveurs." />
+        <Texte nom="Texte de l'annonce" {...champ("description")} aide="Au moins 200 caractères, par exemple depuis JobTeaser" />
         <Button disabled={occupe} onClick={ajouter}>
           Analyser cette annonce
         </Button>

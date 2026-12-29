@@ -60,7 +60,7 @@ function Mots({ titre, mots, className }: { titre: string; mots: string[]; class
 
 export default function Affinite({ offre }: { offre: Offre }) {
   return (
-    <div className="max-w-2xl space-y-7">
+    <div className="mx-auto max-w-3xl space-y-7">
       <section className="flex items-center gap-5">
         <Anneau score={offre.score} rang={niveau(offre)} className="size-22 text-[1.75rem]" />
         <p className="text-lg leading-snug text-pretty">{offre.verdict}</p>

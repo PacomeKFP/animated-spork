@@ -55,7 +55,7 @@ function regrouper(offres: Offre[], trieParScore: boolean) {
 type Props = { offres: Offre[]; suivi: Suivi; active?: string; trieParScore: boolean; ouvrir: (id: string) => void };
 
 export default function Liste({ offres, suivi, active, trieParScore, ouvrir }: Props) {
-  if (!offres.length) return <p className="py-16 text-center text-douce">Aucune offre ne correspond. Retire un filtre pour en retrouver.</p>;
+  if (!offres.length) return <p className="py-16 text-center text-douce">Retire un filtre pour retrouver des offres.</p>;
   return regrouper(offres, trieParScore).map((groupe) => (
     <section key={groupe.nom}>
       {groupe.nom && (

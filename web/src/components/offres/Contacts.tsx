@@ -67,10 +67,10 @@ function Recherches({ offre }: { offre: Offre }) {
 
 export default function Contacts({ offre }: { offre: Offre }) {
   const note = offre.contacts.length
-    ? "Profils publics repérés chez l'employeur. Aucun n'est confirmé comme auteur de l'annonce : vérifier le poste avant d'écrire."
-    : "Aucune personne repérée pour cette entreprise. Les recherches ci-dessous partent de l'intitulé de l'offre.";
+    ? "Ces profils publics travaillent chez l'employeur, vérifie leur poste avant d'écrire."
+    : "Personne n'est encore repéré ici, les recherches LinkedIn ci-dessous peuvent t'aider.";
   return (
-    <div className="max-w-2xl space-y-8">
+    <div className="mx-auto max-w-3xl space-y-8">
       <p className="text-douce">{note}</p>
       <Personnes contacts={offre.contacts} />
       <section>

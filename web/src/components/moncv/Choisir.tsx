@@ -17,7 +17,7 @@ function Creer({ classeur, ouverte, fermer }: { classeur: Classeur; ouverte: boo
   return (
     <Confirmation
       titre="Nouveau CV"
-      detail="Il part du CV affiché, tu peux ensuite tout changer sans toucher à l'original."
+      detail="Une copie du CV affiché, à modifier librement."
       action="Créer"
       confirmer={creer}
       ouverte={ouverte}

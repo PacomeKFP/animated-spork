@@ -9,7 +9,7 @@ function Completer({ cv }: { cv: CvDocument }) {
   if (!points.length)
     return (
       <p className="flex gap-2 rounded-3xl bg-mousse-pale p-4 text-sm text-mousse-encre">
-        <Check className="size-4.5 flex-none" /> Coordonnées, dates et niveaux de langue sont renseignés.
+        <Check className="size-4.5 flex-none" /> Ton CV est complet.
       </p>
     );
   return (
@@ -36,7 +36,7 @@ export default function APropos({ cv }: { cv: CvDocument }) {
         valeur={propos}
         changer={ecrire}
         invite="Un projet absent du CV, ce que tu veux mettre en avant, ce que tu ne veux pas dire, le ton que tu préfères"
-        aide="Ces notes et ton CV principal servent à adapter les textes et à noter les prochaines offres. Elles n'apparaissent pas sur le CV."
+        aide="Ces notes restent hors du CV et guident l'IA quand elle adapte tes textes."
       />
     </div>
   );
