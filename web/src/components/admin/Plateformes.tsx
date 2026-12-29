@@ -46,7 +46,7 @@ function Acces({ plateforme, recharger }: Commun & { plateforme: Plateforme }) {
 }
 
 function Ligne({ plateforme, recharger }: Commun & { plateforme: Plateforme }) {
-  const { cle, genre, nom, site, volume, active, identifiant, ouverte } = plateforme;
+  const { cle, genre, nom, site, volume, lues, active, identifiant, ouverte } = plateforme;
   const [depliee, deplier] = useState(false);
   const basculer = async (choix: boolean) => {
     await appeler(`/api/admin/plateformes/${cle}`, "PUT", { active: choix, identifiant, secret: "" });
@@ -58,7 +58,7 @@ function Ligne({ plateforme, recharger }: Commun & { plateforme: Plateforme }) {
         <Monogramme nom={nom} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{nom}</p>
-          <p className="truncate text-[0.8125rem] text-douce">{volume ? `${nombre(volume)} offres` : site}</p>
+          <p className="truncate text-[0.8125rem] text-douce">{volume ? `${nombre(volume)} offres${lues ? `, ${nombre(lues)} lues en entier` : ""}` : site}</p>
         </div>
         {genre === "cle" && !ouverte ? (
           <Button genre="nu" taille="moyen" aria-expanded={depliee} onClick={() => deplier(!depliee)}>

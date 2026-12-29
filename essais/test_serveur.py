@@ -2,10 +2,12 @@
 
 import json
 
+import httpx
 import pytest
 
 from essais.conftest import CV, OFFRE
-from serveur import apports, rythme
+from serveur import apports, collecte, fonds, rythme
+from serveur.stockage import Stockage
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
 ACCES = {"identifiant": "id", "secret": "tres-secret"}
@@ -170,3 +172,39 @@ def test_le_style_du_cv_importe_devient_le_theme_par_defaut(site):
     assert site.put(chemin, json=demande, headers=entrer(personne)).status_code == 401
     assert site.put(chemin, json=demande, headers=ADMIN).status_code == 200
     assert site.get("/api/moi", headers=entrer(personne)).json()["style"] == {"modele": "cv-importe", "titres": "souligne", "largeur": 1}
+
+
+def fiche(numero, titre="Stage audit interne"):
+    return {
+        "url": f"https://exemple.fr/{numero}",
+        "titre": titre,
+        "entreprise": "Banque",
+        "lieu": "",
+        "date": "2026-12-28",
+        "detail": "",
+        "plateforme": "stagefr",
+    }
+
+
+def completer(offre):
+    if offre["url"].endswith("/refus"):
+        raise httpx.HTTPStatusError("", request=None, response=httpx.Response(403))
+    return {cle: valeur for cle, valeur in offre.items() if cle != "plateforme"} | {"description": OFFRE["description"]}
+
+
+def test_le_fonds_suit_les_annonces_publiees(tmp_path, monkeypatch):
+    monkeypatch.setattr(collecte, "completer", completer)
+    monkeypatch.setattr(collecte, "INTERVALLE", 0)
+    depot, recherche = Stockage(tmp_path), {"contrats": ["stage"], "mots": ["audit"]}
+    collecte.collecter(depot, "stagefr", [fiche(1), fiche(2), fiche(3, "Vendeur")], {"stage"}, 60)
+    assert [offre["titre"] for offre in fonds.proposer(tmp_path, ["stagefr"], recherche, {"Excel": 1}, 9)] == ["Stage audit interne"] * 2
+    collecte.collecter(depot, "stagefr", [fiche(2)], {"stage"}, 60)
+    assert [offre["url"] for offre in fonds.proposer(tmp_path, ["stagefr"], recherche, {}, 9)] == ["https://exemple.fr/2"]
+
+
+def test_la_collecte_s_arrete_quand_un_site_refuse(tmp_path, monkeypatch):
+    demandes = []
+    monkeypatch.setattr(collecte, "completer", lambda offre: demandes.append(offre) or completer(offre))
+    monkeypatch.setattr(collecte, "INTERVALLE", 0)
+    collecte.collecter(Stockage(tmp_path), "stagefr", [fiche(f"{rang}/refus") for rang in range(20)], {"stage"}, 60)
+    assert len(demandes) == collecte.REFUS_MAXIMUM

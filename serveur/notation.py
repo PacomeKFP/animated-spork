@@ -27,8 +27,12 @@ def reserves(notes, manquantes, annees, anglais, ecart):
     return points[:3] or ["Aucun écart repéré par le calcul, à vérifier dans l'annonce"]
 
 
+def totaliser(notes):
+    return sum(note * poids for note, poids in zip(notes, (30, 25, 15, 15, 15), strict=True)) / 4
+
+
 def conclure(notes, communes, manquantes):
-    total = sum(note * poids for note, poids in zip(notes, (30, 25, 15, 15, 15), strict=True)) / 4
+    total = totaliser(notes)
     debut = "Très proche du CV" if total >= 75 else "Proche du CV" if total >= 55 else "Plus éloigné du CV"
     appui = f", surtout pour {' et '.join(communes[:2])}" if communes else ""
     reserve = f". À préparer : {manquantes[0]}" if manquantes else ""

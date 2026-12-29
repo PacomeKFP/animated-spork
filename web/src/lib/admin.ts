@@ -12,6 +12,7 @@ export type Plateforme = {
   nom: string;
   site: string;
   volume: number | null;
+  lues: number;
   active: boolean;
   identifiant: string;
   secret: string;

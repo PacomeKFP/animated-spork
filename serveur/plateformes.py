@@ -41,7 +41,11 @@ def montrer(stockage):
 
     def decrire(cle, genre, nom, site):
         choix = reglage(stockage, cle)
-        return {"cle": cle, "genre": genre, "nom": nom, "site": site, "volume": volumes.get(cle)} | choix | {"secret": "", "ouverte": bool(choix["secret"])}
+        return (
+            {"cle": cle, "genre": genre, "nom": nom, "site": site, "volume": volumes.get(cle), "lues": stockage.lire("fonds", cle, defaut={}).get("lues", 0)}
+            | choix
+            | {"secret": "", "ouverte": bool(choix["secret"])}
+        )
 
     ouvertes = [decrire(cle, genre, *valeurs[:2]) for genre, liste in genres.items() for cle, valeurs in liste.items()]
     return {"ouvertes": ouvertes, "fermees": FERMEES, "date": volumes.get("date")}

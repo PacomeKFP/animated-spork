@@ -1,30 +1,43 @@
 """Préparation d'un espace : le calcul montre les offres d'abord, le modèle d'IA complète ensuite."""
 
 from concurrent.futures import ThreadPoolExecutor
+from itertools import chain
 
 from serveur import catalogue
 from serveur.annonces import annonce
 from serveur.dossier import constituer, ebaucher
 from serveur.espace import Espace
 from serveur.fiches import interroger, lire_annonces, presenter
+from serveur.fonds import proposer
+from serveur.notation import noter_toutes, totaliser
 from serveur.plateformes import actives
 from serveur.redaction import rediger
 from serveur.suivi import securiser
 from serveur.taches import terminer
+from serveur.textes import contient
 from serveur.tri import classer, deviner_mots, filtrer, panacher
 
 LOT = 12
 PRETRI = 700
+LECTURES = 250
 
 
 class Preparation(Espace):
     def lire_cv(self):
         self.suivre("lecture", "Coordonnées, compétences et langues")
-        catalogues, self.fonctions = actives(self.stockage)
-        self.catalogue = list(catalogue.lire(self.stockage.racine / "catalogue", catalogues))
+        self.catalogues, self.fonctions = actives(self.stockage)
+        self.catalogue = list(catalogue.lire(self.stockage.racine / "catalogue", self.catalogues))
         if not self.contenu:
             mots = deviner_mots(self.lu["notions"], self.fiche["objectif"], [ligne["titre"] for ligne in self.catalogue]) if self.catalogue else []
             self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10])
+
+    def fouiller(self, maximum):
+        """Les annonces déjà lues en entier sont classées sur leur affinité réelle."""
+        recherche, deja = self.contenu["recherche"], {offre["id"] for offre in self.contenu["offres"]}
+        lues = proposer(self.stockage.racine, self.catalogues, recherche, self.lu["notions"], LECTURES)
+        candidates = [offre for offre in lues if offre["id"] not in deja and not any(contient(offre["titre"], mot) for mot in recherche["exclus"])]
+        analyses = noter_toutes(candidates, self.lu, self.vises(), recherche["contrats"])
+        return sorted(candidates, key=lambda offre: -totaliser(analyses[offre["id"][:8]]["notes"]))[:maximum]
 
     def chercher(self, maximum, etape="offres"):
         recherche = self.contenu["recherche"]
@@ -33,17 +46,19 @@ class Preparation(Espace):
         proches = [presenter(ligne) for ligne in filtrer(self.catalogue, recherche, PRETRI)]
         self.lues = len(self.catalogue) + len(directes)
         classees = classer(proches + directes, recherche, self.vises(), self.contenu["offres"])
-        return panacher(classees, maximum)
+        completes = self.fouiller(maximum * 2 // 3)
+        return completes, panacher(classees, maximum - len(completes))
 
-    def lire_offres(self, retenues, etape="offres"):
-        lot, faites = [], 0
-        for offre in lire_annonces(retenues):
+    def lire_offres(self, trouvees, etape="offres"):
+        completes, retenues = trouvees
+        lot, faites, total = [], 0, len(completes) + len(retenues)
+        for offre in chain(completes, lire_annonces(retenues)):
             lot.append(offre)
             if len(lot) == LOT:
                 self.ajouter(self.retenir(lot))
                 faites += LOT
                 lot = []
-                self.suivre(etape, f"{len(self.contenu['offres'])} offres comparées à ton CV", faites, len(retenues))
+                self.suivre(etape, f"{len(self.contenu['offres'])} offres comparées à ton CV", faites, total)
         self.ajouter(self.retenir(lot))
 
     def derouler(self, collee):

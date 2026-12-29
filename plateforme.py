@@ -6,6 +6,7 @@ from pathlib import Path
 import modal
 
 DONNEES = "/donnees"
+NUIT = 5 * 3600
 SENS = "ibm-granite/granite-embedding-97m-multilingual-r2"
 FICHIERS = ["tokenizer.json", "onnx/model_quint8_avx2.onnx"]
 PAQUETS = ["fastapi==0.170.3", "python-multipart==0.0.37", "pypdf==7.4.2", "httpx==0.29.0", "cryptography==51.0.1"]
@@ -80,10 +81,21 @@ def collecter(cle):
     return volumes
 
 
+@app.function(image=calcul, cpu=0.125, memory=384, timeout=6 * 3600, max_containers=6, scaledown_window=5, **commun)
+def approfondir(cle, duree=NUIT):
+    from serveur.catalogue import lire
+    from serveur.collecte import collecter as derouler
+    from serveur.personnes import contrats_vises
+
+    stockage = ouvrir()
+    derouler(stockage, cle, lire(stockage.racine / "catalogue", [cle]), contrats_vises(stockage), duree)
+
+
 @app.function(image=calcul, timeout=2400, schedule=modal.Cron("0 5 * * *", timezone="Europe/Paris"), **commun)
 def actualiser_catalogue():
     from serveur.plateformes import actives
     from serveur.rythme import relancer_echues
+    from serveur.tri import SANS_FICHE
 
     stockage = ouvrir()
     cles = actives(stockage)[0]
@@ -92,6 +104,9 @@ def actualiser_catalogue():
     stockage.actualiser()
     stockage.ecrire("volumes", valeur=stockage.lire("volumes", defaut={}) | trouves | {"date": int(time.time())})
     relancer_echues(stockage, preparer.spawn)
+    for cle in cles:
+        if cle not in SANS_FICHE:
+            approfondir.spawn(cle)
 
 
 @app.function(image=site, max_containers=1, scaledown_window=120, **commun)
