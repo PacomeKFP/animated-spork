@@ -34,11 +34,13 @@ export default function EnTeteReglages({ edition: { cv, modifier, partager, cont
           <Plus /> Coordonnée
         </Button>
       </div>
-      <Partage
-        nom="Reprendre dans tous les CV"
-        precision={`Nom, coordonnées et photo seront repris partout, la disponibilité dans les CV pour ${contrat === "stage" ? "les stages" : "les emplois"}. Le métier visé reste propre à chaque offre.`}
-        partager={() => partager({ entete: { nom, coordonnees, photo }, disponibilite: { [contrat]: disponibilite } })}
-      />
+      {partager && (
+        <Partage
+          nom="Reprendre dans tous les CV"
+          precision={`Nom, coordonnées et photo seront repris partout, la disponibilité dans les CV pour ${contrat === "stage" ? "les stages" : "les emplois"}. Le métier visé reste propre à chaque offre.`}
+          partager={() => partager({ entete: { nom, coordonnees, photo }, disponibilite: { [contrat]: disponibilite } })}
+        />
+      )}
     </section>
   );
 }

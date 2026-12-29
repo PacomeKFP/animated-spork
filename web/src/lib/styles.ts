@@ -15,6 +15,7 @@ export const FORMES_DE_THEME = {
       cote: "Dans la colonne",
     },
   },
+  alignement: { nom: "Nom et titre", choix: { gauche: "À gauche", centre: "Centré" } },
   cote: { nom: "Fond de la colonne", choix: { aucun: "Aucun", trait: "Filet", pale: "Teinte pâle", plein: "Couleur pleine" } },
   titres: {
     nom: "Titres de rubrique",
@@ -54,6 +55,7 @@ export const BASE: Style = {
   modele: "colonne",
   disposition: "gauche",
   entete: "trait",
+  alignement: "gauche",
   cote: "plein",
   titres: "nu",
   parcours: "simple",

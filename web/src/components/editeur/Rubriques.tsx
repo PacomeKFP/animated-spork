@@ -23,7 +23,7 @@ function Reglages({ edition, section }: { edition: Edition; section: Section }) 
       <Partage
         nom="Reprendre dans tous les CV"
         precision={`« ${section.titre} » remplacera cette rubrique dans les CV de toutes les offres, textes adaptés compris.`}
-        partager={() => edition.partager({ sections: [section] })}
+        partager={() => edition.partager?.({ sections: [section] })}
       />
     </div>
   );
