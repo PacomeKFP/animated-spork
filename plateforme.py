@@ -1,0 +1,93 @@
+"""Déploiement Modal : `modal deploy plateforme.py`. Le modèle interne se déploie à part avec `modele.py`."""
+
+import time
+from pathlib import Path
+
+import modal
+
+DONNEES = "/donnees"
+SENS = "ibm-granite/granite-embedding-97m-multilingual-r2"
+FICHIERS = ["tokenizer.json", "onnx/model_quint8_avx2.onnx"]
+PAQUETS = ["fastapi==0.170.3", "python-multipart==0.0.37", "pypdf==7.4.2", "httpx==0.29.0", "cryptography==51.0.1"]
+
+app = modal.App("candidatures")
+volume = modal.Volume.from_name("candidatures-donnees", create_if_missing=True, version=2)
+secret = modal.Secret.from_name("candidatures-acces")
+
+
+def installer_sens():
+    from huggingface_hub import hf_hub_download
+
+    for fichier in FICHIERS:
+        hf_hub_download(SENS, fichier, local_dir="/sens")
+
+
+def ajouter_serveur(image):
+    return image.add_local_python_source("serveur").add_local_dir("serveur/reperes", "/root/serveur/reperes")
+
+
+base = modal.Image.debian_slim(python_version="3.13").uv_pip_install(*PAQUETS)
+site = ajouter_serveur(base).add_local_dir("web/dist", "/pages")
+calcul = ajouter_serveur(base.uv_pip_install("numpy", "onnxruntime", "tokenizers<1", "huggingface_hub").run_function(installer_sens))
+commun = {"volumes": {DONNEES: volume}, "secrets": [secret]}
+
+
+def ouvrir():
+    from serveur.stockage import Stockage
+
+    return Stockage(DONNEES, volume.commit, volume.reload)
+
+
+def moteur(stockage):
+    from serveur.moteur import interne, par_api
+    from serveur.reglages import ouvrir_ia
+
+    ia = ouvrir_ia(stockage)
+    return par_api(ia) if ia["moteur"] == "api" else interne()
+
+
+@app.function(image=calcul, cpu=8, memory=2048, timeout=1800, max_containers=5, scaledown_window=10, **commun)
+def preparer(cle, annonce=None):
+    from serveur.preparation import preparer as derouler
+    from serveur.reglages import lire_ia
+
+    stockage = ouvrir()
+    derouler(stockage, cle, moteur(stockage), lire_ia(stockage)["maximum"], annonce)
+
+
+@app.function(image=calcul, timeout=600, max_containers=3, scaledown_window=10, **commun)
+def rediger(cle, identifiant):
+    from serveur.preparation import rediger_une
+
+    stockage = ouvrir()
+    rediger_une(stockage, cle, moteur(stockage), identifiant)
+
+
+@app.function(image=calcul, timeout=1800, scaledown_window=5, **commun)
+def collecter(cle):
+    from serveur.catalogue import collecter as derouler
+
+    volumes = derouler(Path(DONNEES) / "catalogue", cle)
+    volume.commit()
+    return volumes
+
+
+@app.function(image=calcul, timeout=2400, schedule=modal.Cron("0 5 * * *", timezone="Europe/Paris"), **commun)
+def actualiser_catalogue():
+    from serveur.plateformes import actives
+
+    stockage = ouvrir()
+    cles = actives(stockage)[0]
+    recus = zip(cles, collecter.map(cles, return_exceptions=True), strict=True)
+    trouves = {cle: nombre for cle, nombre in recus if isinstance(nombre, int) and nombre}
+    stockage.actualiser()
+    stockage.ecrire("volumes", valeur=stockage.lire("volumes", defaut={}) | trouves | {"date": int(time.time())})
+
+
+@app.function(image=site, max_containers=1, scaledown_window=120, **commun)
+@modal.concurrent(max_inputs=50)
+@modal.asgi_app(label="candidatures")
+def web():
+    from serveur.api import creer
+
+    return creer(ouvrir(), "/pages", moteur, lancer=preparer.spawn, rediger=rediger.spawn, collecter=actualiser_catalogue.spawn)

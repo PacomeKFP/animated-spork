@@ -1,0 +1,11 @@
+acces-admin.txt
+data/
+offres/
+archives/
+.claude/
+.ruff_cache/
+__pycache__/
+node_modules/
+web/dist/
+web/.preview*/
+.preview*/

@@ -1,0 +1,163 @@
+.feuille {
+  &[data-capitales="true"] h3 {
+    font-size: 1.22em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  &[data-titres="souligne"] h3 {
+    padding-bottom: 0.18em;
+    border-bottom: 1px solid var(--filet);
+  }
+  &[data-titres="souligne"][data-cote="plein"] aside h3 {
+    border-color: color-mix(in srgb, var(--sur-teinte) 45%, transparent);
+  }
+  &[data-titres="ligne"] h3 i {
+    display: block;
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  &[data-titres="barre"] h3 i {
+    display: block;
+    order: -1;
+    width: 0.28em;
+    height: 1.05em;
+    border-radius: calc(0.14em * var(--arrondi));
+  }
+  &[data-titres="court"] h3 {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.22em;
+    margin-bottom: 0.55em;
+  }
+  &[data-titres="court"] h3 i {
+    display: block;
+    width: 2em;
+    height: 0.16em;
+  }
+  &:is([data-titres="pastille"], [data-titres="plein"]) h3 {
+    margin-bottom: 0.55em;
+    padding: 0.14em 0.7em;
+    border-radius: calc(1em * var(--arrondi));
+    font-size: 1.28em;
+  }
+  &[data-titres="pastille"] h3 {
+    width: fit-content;
+    background: color-mix(in srgb, var(--accent) 20%, var(--papier-cv));
+  }
+  &[data-titres="plein"] h3 {
+    background: var(--teinte);
+    color: var(--sur-teinte);
+  }
+  &[data-titres="plein"][data-disposition="marge"] h3,
+  &[data-titres="pastille"][data-disposition="marge"] h3 {
+    align-self: start;
+  }
+
+  &[data-parcours="frise"] .corps [data-forme="parcours"] .etape {
+    padding-left: 1.5em;
+    border-left: 0.16em solid color-mix(in srgb, var(--accent) 45%, var(--papier-cv));
+  }
+  &[data-parcours="frise"] .corps [data-forme="parcours"] .etape::before {
+    position: absolute;
+    top: 0.35em;
+    left: -0.48em;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 50%;
+    background: var(--accent);
+    content: "";
+  }
+  &[data-parcours="dates"] .corps [data-forme="parcours"] .etape {
+    display: grid;
+    grid-template-columns: 9.5em 1fr;
+    column-gap: 1.4em;
+
+    h4 {
+      display: contents;
+    }
+    h4 > span,
+    .lieu,
+    ul {
+      grid-column: 2;
+    }
+    h4 > span {
+      font-size: 1.2em;
+      font-weight: 700;
+    }
+    time {
+      grid-area: 1 / 1 / span 3 / 2;
+      color: var(--accent);
+      font-size: 1.1em;
+      font-weight: 600;
+    }
+  }
+
+  &[data-competences="etiquettes"] [data-forme="notions"] h4 {
+    width: fit-content;
+    margin-bottom: 0.25em;
+    padding: 0.1em 0.75em;
+    border-radius: calc(1em * var(--arrondi));
+    background: color-mix(in srgb, var(--teinte) 14%, var(--papier-cv));
+    color: var(--teinte);
+    font-size: 1.08em;
+  }
+  &[data-competences="cartes"] [data-forme="notions"] .etape {
+    padding: 0.7em 0.95em;
+    border-radius: calc(1.1em * var(--arrondi));
+    background: color-mix(in srgb, var(--teinte) 7%, var(--papier-cv));
+    color: #1d2628;
+  }
+
+  &[data-puces="tiret"] li::before {
+    top: 0.66em;
+    width: 0.6em;
+    height: 0.09em;
+    border-radius: 0;
+  }
+  &[data-puces="carre"] li::before {
+    border-radius: 0;
+  }
+  &[data-puces="aucune"] li {
+    padding-left: 0;
+  }
+  &[data-puces="aucune"] li::before {
+    content: none;
+  }
+  &[data-cote="plein"] aside li::before {
+    background: currentcolor;
+  }
+
+  &[data-ornement="lisere"] .ornement {
+    display: block;
+    inset: 0 auto 0 0;
+    width: 0.9em;
+    background: var(--accent);
+  }
+  &[data-ornement="cercle"] .ornement {
+    top: -9em;
+    right: -7em;
+    display: block;
+    width: 22em;
+    height: 22em;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 18%, var(--papier-cv));
+  }
+  &[data-ornement="arc"] .ornement {
+    right: -13em;
+    bottom: -13em;
+    display: block;
+    width: 26em;
+    height: 26em;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 20%, var(--papier-cv));
+  }
+  &[data-ornement="cadre"] .ornement {
+    inset: 1.1em;
+    display: block;
+    border: 1px solid var(--accent);
+  }
+  &:not([data-ornement="aucun"]) :is(header, .corps, aside) {
+    position: relative;
+  }
+}

@@ -1,0 +1,114 @@
+"""Vérifications du serveur : `pytest essais`."""
+
+import pytest
+
+from essais.conftest import CV, OFFRE
+
+ADMIN = {"Authorization": "Bearer cle-admin"}
+ACCES = {"identifiant": "id", "secret": "tres-secret"}
+COLLEE = {nom: OFFRE[nom] for nom in ("titre", "entreprise", "lieu", "description")} | {"contrat": "Stage", "url": "https://exemple.fr/2"}
+
+
+def ajouter(site, nom="awa.txt"):
+    site.put("/api/admin/plateformes/francetravail", json=ACCES, headers=ADMIN)
+    assert site.post("/api/admin/personnes", files={"fichier": (nom, CV.encode())}, headers=ADMIN).status_code == 200
+    return site.get("/api/admin", headers=ADMIN).json()["personnes"][-1]
+
+
+def entrer(personne):
+    return {"Authorization": f"Bearer {personne['jeton']}"}
+
+
+def test_un_cv_devient_un_espace(site):
+    personne = ajouter(site)
+    assert (personne["nom"], personne["offres"], personne["etat"]["etape"]) == ("Awa Diop", 1, "pret")
+    contenu = site.get("/api/moi", headers=entrer(personne)).json()["contenu"]
+    analyse = next(iter(contenu["analyses"].values()))
+    assert {"Audit interne", "Excel"} <= set(analyse["presents"])
+    assert "Gestion des risques" in analyse["absents"]
+    assert analyse["ordre"] == {"e0": [0]}
+    assert contenu["cv"]["identite"]["lieu"] == "Les Ulis, Essonne (91)"
+
+
+def test_un_chiffre_invente_est_retire(site):
+    contenu = site.get("/api/moi", headers=entrer(ajouter(site))).json()["contenu"]
+    assert "12 processus" in next(iter(contenu["analyses"].values()))["profil"]
+    assert "400" not in next(iter(contenu["analyses"].values()))["profil"]
+
+
+def test_chaque_lien_ouvre_son_seul_espace(site):
+    awa, ben = ajouter(site), ajouter(site, "ben.txt")
+    site.put("/api/moi/notes/suivi", json={"json": '{"a":"postule"}', "date": 5}, headers=entrer(awa))
+    assert site.get("/api/moi", headers=entrer(awa)).json()["notes"]["suivi"]["date"] == 5
+    assert site.get("/api/moi", headers=entrer(ben)).json()["notes"] == {}
+    assert site.get("/api/admin", headers=entrer(awa)).status_code == 401
+
+
+@pytest.mark.parametrize("jeton", ["", "Bearer ", "Bearer faux", "Bearer é".encode()])
+def test_un_lien_inconnu_est_refuse(site, jeton):
+    ajouter(site)
+    assert site.get("/api/moi", headers={"Authorization": jeton}).status_code == 401
+    assert site.get("/api/admin", headers={"Authorization": jeton}).status_code == 401
+
+
+def test_changer_ou_supprimer_ferme_le_lien(site):
+    personne = ajouter(site)
+    site.post(f"/api/admin/personnes/{personne['cle']}/lien", headers=ADMIN)
+    assert site.get("/api/moi", headers=entrer(personne)).status_code == 401
+    site.delete(f"/api/admin/personnes/{personne['cle']}", headers=ADMIN)
+    assert site.get("/api/admin", headers=ADMIN).json()["personnes"] == []
+
+
+def test_une_note_ancienne_ne_remplace_pas_la_recente(site):
+    personne = ajouter(site)
+    for date in (9, 4):
+        site.put("/api/moi/notes/suivi", json={"json": str(date), "date": date}, headers=entrer(personne))
+    assert site.get("/api/moi", headers=entrer(personne)).json()["notes"]["suivi"]["json"] == "9"
+
+
+def test_les_secrets_ne_ressortent_jamais(site, tmp_path):
+    ajouter(site)
+    site.put("/api/admin/ia", json={"moteur": "api", "adresse": "https://a.fr", "modele": "m", "cle": "cle-privee"}, headers=ADMIN)
+    disque = "".join(chemin.read_text(encoding="utf-8") for chemin in (tmp_path / "donnees").rglob("*.json"))
+    reponse = site.get("/api/admin", headers=ADMIN).text
+    assert all(secret not in texte for secret in ("cle-privee", "tres-secret") for texte in (disque, reponse))
+    site.put("/api/admin/ia", json={"moteur": "api", "adresse": "https://autre.fr", "modele": "m"}, headers=ADMIN)
+    assert site.get("/api/admin", headers=ADMIN).json()["ia"]["cle_presente"] is False
+
+
+def test_annonce_collee_sans_doublon(site):
+    personne = ajouter(site)
+    for _ in range(2):
+        site.post(f"/api/admin/personnes/{personne['cle']}/annonces", json=COLLEE, headers=ADMIN)
+    assert site.get("/api/admin", headers=ADMIN).json()["personnes"][0]["offres"] == 2
+
+
+def test_une_offre_deja_connue_est_ecartee(site):
+    personne = ajouter(site)
+    site.post(f"/api/admin/personnes/{personne['cle']}/actualiser", headers=ADMIN)
+    assert site.get("/api/admin", headers=ADMIN).json()["personnes"][0]["offres"] == 1
+
+
+def test_fichiers_et_chemins_refuses(site):
+    for nom, contenu in (("cv.exe", b"x"), ("cv.pdf", b"faux"), ("cv.txt", b"court")):
+        assert site.post("/api/admin/personnes", files={"fichier": (nom, contenu)}, headers=ADMIN).status_code == 422
+    assert site.post("/api/admin/personnes/..%2Fia/actualiser", headers=ADMIN).status_code in (404, 422)
+
+
+def test_les_textes_d_une_offre_se_demandent(site):
+    personne = ajouter(site)
+    contenu = site.get("/api/moi", headers=entrer(personne)).json()["contenu"]
+    assert site.post(f"/api/moi/offres/{contenu['offres'][0]['id']}/texte", headers=entrer(personne)).status_code == 200
+    assert site.get("/api/moi", headers=entrer(personne)).json()["contenu"]["analyses"][contenu["offres"][0]["id"][:8]]["redige"] is True
+
+
+def test_les_themes_partages_arrivent_chez_chacun(site):
+    personne = ajouter(site)
+    theme = {"cle": "a", "nom": "A", "genre": "Mes thèmes", "style": {"teinte": "#111111", "taille": 1.1, "capitales": True}}
+    assert site.put("/api/admin/themes", json=[theme], headers=ADMIN).status_code == 200
+    assert site.get("/api/moi", headers=entrer(personne)).json()["themes"] == [theme]
+
+
+def test_une_image_de_theme_exige_un_lien(site):
+    image = {"image": "data:image/png;base64,AA==", "choix": {"titres": ["nu"]}}
+    assert site.post("/api/themes/image", json=image).status_code == 401

@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/figtree";
+@import "@fontsource/zen-maru-gothic/latin-500.css";
+@import "@fontsource/zen-maru-gothic/latin-700.css";
+@import "./cv/feuille.css";
+@import "./cv/themes.css";
+@import "./cv/details.css";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-rond: "Zen Maru Gothic", "Figtree Variable", sans-serif;
+  --color-fond: var(--fond);
+  --color-papier: var(--papier);
+  --color-voile: var(--voile);
+  --color-trait: var(--trait);
+  --color-encre: var(--encre);
+  --color-douce: var(--encre-douce);
+  --color-prune: var(--prune);
+  --color-sur-prune: var(--sur-prune);
+  --color-argile: var(--argile);
+  --color-argile-pale: var(--argile-pale);
+  --color-argile-encre: var(--argile-encre);
+  --color-mousse: var(--mousse);
+  --color-mousse-pale: var(--mousse-pale);
+  --color-mousse-encre: var(--mousse-encre);
+  --color-lilas: var(--lilas);
+  --color-lilas-pale: var(--lilas-pale);
+  --color-lilas-encre: var(--lilas-encre);
+  --shadow-douce: var(--ombre-douce);
+  --shadow-haute: var(--ombre-haute);
+}
+
+:root {
+  color-scheme: light dark;
+  --fond: light-dark(#f6efed, #251f2a);
+  --aube: light-dark(#fbdccd, #4a3340);
+  --brume: light-dark(#e3d9ef, #3a3150);
+  --herbe: light-dark(#e6ebda, #2f352f);
+  --papier: light-dark(#fffdfc, #322a38);
+  --voile: light-dark(#f7f0f0, #3d3444);
+  --trait: light-dark(#eadfe1, #4a3f51);
+  --encre: light-dark(#3b2f42, #f4ebf0);
+  --encre-douce: light-dark(#74667a, #bfb0c4);
+  --prune: light-dark(#5a4668, #e2cfea);
+  --sur-prune: light-dark(#ffffff, #33273c);
+  --argile: light-dark(#d58a77, #dd9683);
+  --argile-pale: light-dark(#fbe7e0, #563d40);
+  --argile-encre: light-dark(#93452f, #f3bfb0);
+  --mousse: light-dark(#87a06f, #9bb585);
+  --mousse-pale: light-dark(#e9f0df, #3f4a3a);
+  --mousse-encre: light-dark(#4c6338, #c9dcb8);
+  --lilas: light-dark(#a596c4, #a896c6);
+  --lilas-pale: light-dark(#eee8f6, #453b58);
+  --lilas-encre: light-dark(#62508a, #d6c9ec);
+  --ombre-douce: 0 1px 2px light-dark(#5a46680d, #0000002e), 0 10px 28px -14px light-dark(#5a466838, #00000080);
+  --ombre-haute: 0 2px 6px light-dark(#5a466814, #0000003d), 0 28px 60px -22px light-dark(#5a46685c, #000000a6);
+  --ombre-papier: 0 1px 2px #5a466824, 0 22px 48px -22px #5a466870;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    border-color: var(--trait);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--lilas) 45%, transparent) transparent;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background:
+      radial-gradient(58rem 38rem at 8% -12%, var(--aube), transparent 70%), radial-gradient(52rem 40rem at 104% -6%, var(--brume), transparent 72%),
+      radial-gradient(60rem 34rem at 60% 114%, var(--herbe), transparent 70%), var(--fond);
+    background-attachment: fixed;
+    color: var(--encre);
+    font-family: "Figtree Variable", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  [role="option"],
+  [role="menuitem"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--argile);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--argile) 30%, transparent);
+  }
+}
+
+@utility defile {
+  scrollbar-width: none;
+}
+
+@utility carte {
+  border: 1px solid color-mix(in srgb, var(--trait) 70%, transparent);
+  border-radius: 1.75rem;
+  background: var(--papier);
+  box-shadow: var(--ombre-douce);
+}
+
+@utility bulle {
+  z-index: 60;
+  border: 1px solid var(--trait);
+  border-radius: 1.25rem;
+  background: var(--papier);
+  color: var(--encre);
+  padding: 0.375rem;
+  box-shadow: var(--ombre-haute);
+  transform-origin: var(--radix-popper-transform-origin);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

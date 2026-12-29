@@ -1,0 +1,82 @@
+"""Vérifications des règles de lecture, de lieu et de tri."""
+
+import pytest
+
+from serveur import annonces, assortiment, criteres, lecture, lieux, stockage, tri
+
+
+@pytest.mark.parametrize(
+    ("lieu", "departement"),
+    [
+        ("Les Ulis", "91"),
+        ("Paris 15e", "75"),
+        ("Saint-Herblain", "44"),
+        ("Nantes, Pays de la Loire, Loire-Atlantique", "44"),
+        ("Toulouse, 31000", "31"),
+        ("Remote", ""),
+    ],
+)
+def test_un_lieu_donne_son_departement(lieu, departement):
+    trouve = lieux.situer(lieu)
+    assert (trouve["departement"] if trouve else "") == departement
+
+
+def test_un_cv_se_lit_sans_modele():
+    lu = lecture.lire("Awa Diop\nLes Ulis | awa@exemple.fr | +33 6 12 34 56 78\nMaster. Anglais : courant (C1). Power BI et C#.")
+    assert (lu["identite"]["email"], lu["identite"]["telephone"]) == ("awa@exemple.fr", "+33 6 12 34 56 78")
+    assert (lu["etudes"], lu["anglais"], "Power BI" in lu["notions"]) == (5, 4, True)
+
+
+@pytest.mark.parametrize(
+    ("titre", "nature"), [("Stage audit H/F", "stage"), ("Alternant data", "alternance"), ("Gestionnaire de stages", "stage"), ("Auditeur", "emploi")]
+)
+def test_la_nature_se_lit_dans_l_intitule(titre, nature):
+    assert tri.nature(titre) == nature
+
+
+def test_les_doublons_entre_plateformes_se_reconnaissent():
+    paires = [
+        annonces.annonce(url, titre, "Banque", "Paris")
+        for url, titre in (("https://a.fr", "Stage - Auditeur interne H/F"), ("https://b.fr", "Auditeur interne (stage)"))
+    ]
+    assert tri.signature(paires[0]) == tri.signature(paires[1])
+
+
+def test_l_anglais_exige_baisse_la_note():
+    assert criteres.noter_anglais("anglais courant exige", 2)[0] < criteres.noter_anglais("anglais courant exige", 4)[0] == 4
+
+
+def test_une_page_d_offre_se_lit(monkeypatch):
+    page = """<script type="application/ld+json">{"@type": "JobPosting", "title": "Stage audit", "employmentType": "INTERN", "description": "<p>Audit</p>",
+    "hiringOrganization": {"name": "Banque"}, "jobLocation": {"address": {"addressLocality": "Lyon", "postalCode": "69003"}}}</script>"""
+    monkeypatch.setattr(annonces, "obtenir", lambda url: type("Page", (), {"text": page}))
+    offre = annonces.lire_page("https://a.fr", "Essai")
+    assert (offre["departement"], offre["description"], annonces.contrat_de(offre)) == ("69", "Audit", "stage")
+
+
+@pytest.mark.parametrize(
+    ("objectif", "nombre"),
+    [("Stage en analyse de données, Lyon ou Paris", 2), ("Stage en audit, Île-de-France, dès mars", 1), ("CDI à Aix-en-Provence ou La Rochelle", 2), ("", 0)],
+)
+def test_les_lieux_voulus_se_lisent_dans_la_recherche(objectif, nombre):
+    assert len(lecture.zones("", objectif)) == nombre
+
+
+@pytest.mark.parametrize(
+    ("titre", "attendu"),
+    [
+        ("Stage data analyst H/F", "Data analyst"),
+        ("STAGE - Cyber et Gestion des risques - H/F", "Cyber et Gestion des risques"),
+        ("Stagiaire Auditeur (F/H)", "Auditeur"),
+        ("Data analyst intern", "Data analyst"),
+    ],
+)
+def test_le_titre_du_cv_reprend_le_metier(titre, attendu):
+    assert assortiment.intituler(titre) == attendu
+
+
+def test_une_lecture_tombee_pendant_une_ecriture_recommence(tmp_path):
+    fichier = tmp_path / "ia.json"
+    fichier.write_text('{"a":')
+    depot = stockage.Stockage(tmp_path, recharger=lambda: fichier.write_text('{"a": 1}'))
+    assert depot.lire("ia") == {"a": 1}

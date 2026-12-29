@@ -1,0 +1,118 @@
+import type { PDFDocument, PDFFont, PDFOperator, PDFPage, RGB } from "pdf-lib";
+import { adresse, type Graisse, type Police } from "@/lib/polices";
+import { type Boite, type Couleur, type Image, type Mot, releverBoites, releverImages, releverMots } from "@/lib/releve";
+
+type Bibliotheque = typeof import("pdf-lib");
+type Outils = { pdf: PDFDocument; outil: Bibliotheque; polices: Record<string, PDFFont> };
+type Tranche = { debut: number; fin: number; marge: number; derniere: boolean };
+
+const LARGEUR = 794;
+const PAGE = { l: 595.28, h: 841.89 };
+const ECHELLE = PAGE.l / LARGEUR;
+const HAUTEUR = PAGE.h / ECHELLE;
+const MARGE = 45;
+const nommer = ({ police, graisse }: { police: Police; graisse: Graisse }) => `${police}/${graisse}`;
+
+async function preparer(mots: Mot[]): Promise<Outils> {
+  const [outil, { default: fontkit }] = await Promise.all([import("pdf-lib"), import("@pdf-lib/fontkit")]);
+  const pdf = await outil.PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const charger = async (nom: string) => {
+    const [police, graisse] = nom.split("/") as [Police, Graisse];
+    const reponse = await fetch(adresse(police, graisse));
+    return [nom, await pdf.embedFont(await reponse.arrayBuffer(), { subset: true, features: { liga: false } })];
+  };
+  return { pdf, outil, polices: Object.fromEntries(await Promise.all([...new Set(mots.map(nommer))].map(charger))) };
+}
+
+function decouper(mots: Mot[], total: number) {
+  const tranches: Tranche[] = [];
+  let debut = 0;
+  while (!tranches.length || mots.some(({ haut }) => haut >= debut - 1)) {
+    const marge = debut ? MARGE : 0;
+    const limite = debut + HAUTEUR - marge - (total - debut > HAUTEUR - marge + 1 ? MARGE / 2 : 0);
+    let fin = Math.min(limite, total);
+    for (let coupe = mots.find(({ haut, bas }) => haut < fin && bas > fin); coupe; coupe = mots.find(({ haut, bas }) => haut < fin && bas > fin))
+      fin = coupe.haut;
+    if (fin <= debut) fin = limite;
+    tranches.push({ debut, fin, marge, derniere: !mots.some(({ haut }) => haut >= fin - 1) });
+    debut = fin;
+  }
+  return tranches;
+}
+
+const encre = ({ rgb }: Bibliotheque, [r, v, b]: Couleur): RGB => rgb(r, v, b);
+
+function contour(l: number, h: number, r: number) {
+  const arc = (x: number, y: number) => `a${r},${r} 0 0 1 ${x},${y}`;
+  return `M${r},0h${l - 2 * r}${arc(r, r)}v${h - 2 * r}${arc(-r, r)}h${2 * r - l}${arc(-r, -r)}v${2 * r - h}${arc(r, -r)}z`;
+}
+
+function peindre(page: PDFPage, { outil }: Outils, { debut, fin, marge, derniere }: Tranche, total: number, { x, y, l, h, couleur, rayon = 0 }: Boite) {
+  const haut = Math.max(y, debut);
+  const bas = Math.min(y + h, fin);
+  if (bas <= haut) return;
+  const color = encre(outil, couleur);
+  const pose = { x: x * ECHELLE, y: PAGE.h - (y - debut + marge) * ECHELLE, scale: ECHELLE };
+  if (rayon > 0.4) return page.drawSvgPath(contour(l, h, rayon), { ...pose, color, opacity: couleur[3] });
+  const sommet = y < debut ? 0 : haut - debut + marge;
+  const pied = y + h > fin || (derniere && y + h >= total - 2) ? HAUTEUR : bas - debut + marge;
+  page.drawRectangle({ x: pose.x, y: PAGE.h - pied * ECHELLE, width: l * ECHELLE, height: (pied - sommet) * ECHELLE, color, opacity: couleur[3] });
+}
+
+function ecrireMot(page: PDFPage, { outil, polices }: Outils, { debut, marge }: Tranche, mot: Mot) {
+  const place = { x: mot.x * ECHELLE, y: PAGE.h - (mot.y - debut + marge) * ECHELLE };
+  page.pushOperators(outil.setCharacterSpacing(mot.approche * ECHELLE));
+  page.drawText(`${mot.texte} `, { ...place, size: mot.taille * ECHELLE, font: polices[nommer(mot)], color: encre(outil, mot.couleur) });
+}
+
+function detourer({ moveTo, appendBezierCurve, clip, endPath, closePath }: Bibliotheque, x: number, y: number, cote: number): PDFOperator[] {
+  const r = cote / 2;
+  const [cx, cy, k] = [x + r, y + r, r * 0.5523];
+  const quarts = [
+    [cx + r, cy + k, cx + k, cy + r, cx, cy + r],
+    [cx - k, cy + r, cx - r, cy + k, cx - r, cy],
+    [cx - r, cy - k, cx - k, cy - r, cx, cy - r],
+    [cx + k, cy - r, cx + r, cy - k, cx + r, cy],
+  ] as [number, number, number, number, number, number][];
+  return [moveTo(cx + r, cy), ...quarts.map((quart) => appendBezierCurve(...quart)), closePath(), clip(), endPath()];
+}
+
+async function poserImage(page: PDFPage, { pdf, outil }: Outils, { x, y, l, h, source, rayon }: Image) {
+  const image = await pdf.embedJpg(source);
+  const place = { x: x * ECHELLE, y: PAGE.h - (y + h) * ECHELLE, width: l * ECHELLE, height: h * ECHELLE };
+  page.pushOperators(outil.pushGraphicsState());
+  if (rayon > l / 4) page.pushOperators(...detourer(outil, place.x, place.y, place.width));
+  page.drawImage(image, place);
+  page.pushOperators(outil.popGraphicsState());
+}
+
+async function dessiner(feuille: HTMLElement) {
+  const total = feuille.getBoundingClientRect().height;
+  const [mots, boites] = [releverMots(feuille), releverBoites(feuille)];
+  const outils = await preparer(mots);
+  for (const tranche of decouper(mots, total)) {
+    const page = outils.pdf.addPage([PAGE.l, PAGE.h]);
+    for (const boite of boites) peindre(page, outils, tranche, total, boite);
+    for (const mot of mots) if (mot.haut >= tranche.debut - 1 && mot.bas <= tranche.fin + 1) ecrireMot(page, outils, tranche, mot);
+  }
+  for (const image of releverImages(feuille)) await poserImage(outils.pdf.getPage(0), outils, image);
+  return outils.pdf;
+}
+
+export async function creerPdf(feuille: HTMLElement, { titre, auteur }: { titre: string; auteur: string }) {
+  const atelier = document.createElement("div");
+  atelier.className = "atelier";
+  atelier.append(feuille.cloneNode(true));
+  document.body.append(atelier);
+  try {
+    await document.fonts.ready;
+    const pdf = await dessiner(atelier.firstElementChild as HTMLElement);
+    pdf.setTitle(titre);
+    pdf.setAuthor(auteur);
+    pdf.setLanguage("fr-FR");
+    return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" });
+  } finally {
+    atelier.remove();
+  }
+}
