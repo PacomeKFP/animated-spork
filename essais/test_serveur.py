@@ -1,8 +1,11 @@
 """Vérifications du serveur : `pytest essais`."""
 
+import json
+
 import pytest
 
 from essais.conftest import CV, OFFRE
+from serveur import apports
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
 ACCES = {"identifiant": "id", "secret": "tres-secret"}
@@ -112,3 +115,28 @@ def test_les_themes_partages_arrivent_chez_chacun(site):
 def test_une_image_de_theme_exige_un_lien(site):
     image = {"image": "data:image/png;base64,AA==", "choix": {"titres": ["nu"]}}
     assert site.post("/api/themes/image", json=image).status_code == 401
+
+
+def test_une_demande_repetee_ne_relance_rien(site):
+    personne = ajouter(site)
+    contenu = site.get("/api/moi", headers=entrer(personne)).json()["contenu"]
+    demandes = []
+    site.app.state.rediger = lambda *demande: demandes.append(demande)
+    chemin = f"/api/moi/offres/{contenu['offres'][0]['id']}/texte"
+    assert [site.post(chemin, headers=entrer(personne)).status_code for _ in range(2)] == [200, 200]
+    assert len(demandes) == 1
+    assert next(iter(site.get("/api/moi/etat", headers=entrer(personne)).json()["textes"].values()))["etape"] == "encours"
+
+
+def test_la_personne_ne_relance_pas_deux_recherches_de_suite(site):
+    personne = ajouter(site)
+    assert site.post("/api/moi/actualiser", headers=entrer(personne)).status_code == 429
+    assert site.post("/api/admin/actualiser", headers=ADMIN).json() == 1
+
+
+def test_les_notes_de_la_personne_arrivent_au_modele(site):
+    personne = ajouter(site)
+    note = {"json": json.dumps("J'ai aussi conduit un projet Kubernetes."), "date": 5}
+    assert site.put("/api/moi/notes/apropos", json=note, headers=entrer(personne)).status_code == 200
+    stockage = site.app.state.stockage
+    assert "Kubernetes" in apports.enrichir(stockage, stockage.lister("personnes")[0], "CV")

@@ -50,7 +50,13 @@ TEXTE = {
 
 
 def modele(conversations, schema):
-    reponses = {"identite": LU, "quete": ORIENTATION, "profils": {"profils": ["J'audite."]}, "message": TEXTE}
+    reponses = {
+        "identite": LU,
+        "quete": ORIENTATION,
+        "profils": {"profils": ["J'audite."]},
+        "message": TEXTE,
+        "intitules": {"intitules": ["Contrôle interne et risques"]},
+    }
     return [json.dumps(next(valeur for cle, valeur in reponses.items() if cle in schema["properties"])) for _ in conversations]
 
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from serveur import annonces, assortiment, criteres, lecture, lieux, stockage, tri
+from serveur import annonces, criteres, intitules, lecture, lieux, stockage, tri
 
 
 @pytest.mark.parametrize(
@@ -66,13 +66,17 @@ def test_les_lieux_voulus_se_lisent_dans_la_recherche(objectif, nombre):
     ("titre", "attendu"),
     [
         ("Stage data analyst H/F", "Data analyst"),
-        ("STAGE - Cyber et Gestion des risques - H/F", "Cyber et Gestion des risques"),
+        ("STAGE - Cyber et Gestion des risques - Défense - H/F", "Audit interne"),
         ("Stagiaire Auditeur (F/H)", "Auditeur"),
-        ("Data analyst intern", "Data analyst"),
     ],
 )
-def test_le_titre_du_cv_reprend_le_metier(titre, attendu):
-    assert assortiment.intituler(titre) == attendu
+def test_le_titre_du_cv_ne_recopie_pas_une_longue_annonce(titre, attendu):
+    assert intitules.intituler(titre, "Audit interne") == attendu
+
+
+@pytest.mark.parametrize("propose", ["Stage en audit", "Audit - Contrôle", "Consultant cybersécurité gouvernance risques conformité défense", "Audit (H/F)"])
+def test_un_intitule_lourd_est_refuse(propose):
+    assert not intitules.est_propre(propose, "Auditeur")
 
 
 def test_une_lecture_tombee_pendant_une_ecriture_recommence(tmp_path):
