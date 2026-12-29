@@ -6,7 +6,7 @@ import re
 import unicodedata
 import zipfile
 
-from pypdf import PdfReader
+from serveur.pdf import lire_pdf
 
 BALISES = [(r"<h\d[^>]*>", "\n## "), (r"<li[^>]*>", "\n- "), (r"</?(p|div|ul|ol|br|h\d)[^>]*>", "\n"), (r"<[^>]+>", "")]
 NOMBRE = re.compile(r"\d+")
@@ -17,10 +17,6 @@ def depuis_html(contenu):
         contenu = re.sub(motif, remplacement, contenu, flags=re.I)
     lignes = (re.sub(r"[ \t\xa0]+", " ", ligne).strip() for ligne in html.unescape(contenu).split("\n"))
     return "\n".join(ligne for ligne in lignes if ligne.strip("#- "))
-
-
-def lire_pdf(octets):
-    return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(octets)).pages)
 
 
 def lire_docx(octets):

@@ -2,7 +2,7 @@
 
 import pytest
 
-from serveur import annonces, criteres, intitules, lecture, lieux, stockage, tri
+from serveur import annonces, criteres, intitules, lecture, lieux, pdf, stockage, tri
 
 
 @pytest.mark.parametrize(
@@ -84,3 +84,17 @@ def test_une_lecture_tombee_pendant_une_ecriture_recommence(tmp_path):
     fichier.write_text('{"a":')
     depot = stockage.Stockage(tmp_path, recharger=lambda: fichier.write_text('{"a": 1}'))
     assert depot.lire("ia") == {"a": 1}
+
+
+def test_les_dates_detachees_retrouvent_leur_ligne():
+    texte = "mai - août 2026\n2024 - 2026\nExpériences\nAnalyste\nTuteur\nProjets en 2025"
+    disposition = "Compétences      Expériences\nPython      Analyste            mai - août 2026\nSQL    2024 - 2026     Tuteur\nProjets en 2025"
+    assert pdf.rattacher(texte, disposition) == "Expériences\nAnalyste, mai - août 2026\nTuteur, 2024 - 2026\nProjets en 2025"
+
+
+@pytest.mark.parametrize(
+    ("texte", "attendu"),
+    [("sept. 2023 – aujourd'hui", True), ("2024", True), ("01/2024 - 06/2024", True), ("en cours", False), ("mai", False), ("Master 2024", False)],
+)
+def test_une_date_seule_est_reconnue(texte, attendu):
+    assert pdf.est_date(texte) == attendu
