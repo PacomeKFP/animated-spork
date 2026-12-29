@@ -1,8 +1,8 @@
 import { Maximize2, TriangleAlert } from "lucide-react";
 import { Dialog } from "radix-ui";
 import Editeur from "@/components/editeur/Editeur";
+import Exporter from "@/components/editeur/Exporter";
 import Page from "@/components/editeur/Page";
-import Telecharger from "@/components/editeur/Telecharger";
 import Redaction from "@/components/offres/Redaction";
 import { Button } from "@/components/ui/button";
 import type { Cv } from "@/lib/cv";
@@ -38,9 +38,9 @@ function Adapte({ profil, source, offre }: { profil: Profil; source: Cv; offre: 
               <Maximize2 /> Thème et rubriques
             </Button>
           </Dialog.Trigger>
-          <Telecharger cv={edition.cv} fichier={offre.entreprise} className="h-9" />
+          <Exporter cv={edition.cv} fichier={offre.entreprise} />
         </div>
-        <Page edition={edition} className="sur-place" />
+        <Page edition={edition} />
         <Verifier vigilance={offre.vigilance} />
       </div>
       <Dialog.Portal>

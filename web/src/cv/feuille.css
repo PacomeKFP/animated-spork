@@ -175,10 +175,6 @@
     text-decoration: underline;
     text-underline-offset: 0.15em;
   }
-  .ornement {
-    position: absolute;
-    display: none;
-  }
   .libre {
     position: absolute;
     margin: 0;
@@ -206,8 +202,16 @@
   box-shadow: 0 0 0 3px #d58a7788;
 }
 
-.sur-place .feuille :is(li, .lieu, time, .ligne, .disponibilite, .coordonnees > span):has(> [contenteditable]:empty:not(:focus)) {
+/* Hors du bloc en cours de modification, un champ vide ne prend aucune place, comme dans le PDF. */
+.feuille
+  :is(.etape:has([contenteditable]:not(:empty)), header):not(:focus-within)
+  :is(li, .lieu, time, .ligne, .disponibilite, .coordonnees > span):has(> [contenteditable]:empty),
+.feuille .etape:has([contenteditable]:not(:empty)):not(:focus-within) :is(ul, h4):not(:has([contenteditable]:not(:empty))) {
+  display: none;
+}
+
+.ornement,
+.ornement i {
   position: absolute;
-  opacity: 0;
-  pointer-events: none;
+  display: block;
 }
