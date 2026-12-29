@@ -70,19 +70,19 @@ function complements(cv: Cv, offre: Vise) {
   ].filter(({ elements }) => elements.some(({ lignes }) => lignes.join("")));
 }
 
-export function composer(cv: Cv, offre: Vise): CvDocument {
+export function composer(cv: Cv, offre: Vise, style: Style | null): CvDocument {
   const { nom, lieu, telephone, email, linkedin } = cv.identite;
   const disponibilite = cv.disponibilite[estStage(offre) ? "stage" : "emploi"];
   return {
     entete: { titre: offre.titre_cv, nom, disponibilite, coordonnees: [lieu, telephone, email, linkedin], photo: "" },
     sections: [...parcours(cv, offre), ...complements(cv, offre)],
-    style: BASE,
+    style: style ?? BASE,
   };
 }
 
-export function composerPrincipal(cv: Cv): CvDocument {
+export function composerPrincipal(cv: Cv, style: Style | null): CvDocument {
   const [famille, { nom, profil }] = Object.entries(cv.familles)[0];
-  return composer(cv, { famille, profil: profil ?? "", titre_cv: nom, cles: Object.keys(cv.competences), contrat: "stage" });
+  return composer(cv, { famille, profil: profil ?? "", titre_cv: nom, cles: Object.keys(cv.competences), contrat: "stage" }, style);
 }
 
 export const nommerFichier = (nom: string, entreprise: string) => `CV_${nom}_${entreprise}`.replace(/[^\p{L}\p{N}]+/gu, "_");

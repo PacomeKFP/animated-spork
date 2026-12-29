@@ -3,6 +3,7 @@
 import secrets
 import time
 
+from serveur.apparence import lire_style
 from serveur.coffre import nouveau_jeton
 from serveur.taches import fusionner, montrer_taches
 from serveur.textes import lire_cv
@@ -64,4 +65,10 @@ def espace(stockage, cle):
     contenu = stockage.lire("personnes", cle, "contenu")
     if contenu:
         fusionner(stockage, cle, contenu)
-    return pouls(stockage, cle) | {"cle": cle, "contenu": contenu, "notes": notes, "themes": stockage.lire("themes", defaut=[])}
+    return pouls(stockage, cle) | {
+        "cle": cle,
+        "contenu": contenu,
+        "notes": notes,
+        "themes": stockage.lire("themes", defaut=[]),
+        "style": lire_style(stockage, cle),
+    }

@@ -63,6 +63,14 @@ def rediger(cle, identifiant):
     rediger_une(stockage, cle, moteur(stockage), identifiant)
 
 
+@app.function(image=calcul, timeout=600, max_containers=3, scaledown_window=10, **commun)
+def habiller(cle):
+    from serveur.apparence import affiner
+
+    stockage = ouvrir()
+    affiner(stockage, cle, moteur(stockage))
+
+
 @app.function(image=calcul, timeout=1800, scaledown_window=5, **commun)
 def collecter(cle):
     from serveur.catalogue import collecter as derouler
@@ -92,4 +100,5 @@ def actualiser_catalogue():
 def web():
     from serveur.api import creer
 
-    return creer(ouvrir(), "/pages", moteur, lancer=preparer.spawn, rediger=rediger.spawn, collecter=actualiser_catalogue.spawn)
+    travaux = {"lancer": preparer, "rediger": rediger, "habiller": habiller, "collecter": actualiser_catalogue}
+    return creer(ouvrir(), "/pages", moteur, **{nom: travail.spawn for nom, travail in travaux.items()})

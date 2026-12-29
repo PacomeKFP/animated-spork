@@ -1,6 +1,6 @@
 """Données acceptées par le serveur."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -23,9 +23,19 @@ class Theme(BaseModel):
     style: dict[str, str | float | bool]
 
 
+Apercu = Annotated[str, Field(pattern=r"^data:image/(jpeg|png);base64,", max_length=3_000_000)]
+Choix = Annotated[dict[str, list[str]], Field(max_length=16)]
+
+
 class Image(BaseModel):
-    image: str = Field(pattern=r"^data:image/(jpeg|png);base64,", max_length=3_000_000)
-    choix: dict[str, list[str]] = Field(max_length=16)
+    image: Apercu
+    choix: Choix
+
+
+class Apparence(BaseModel):
+    style: dict[str, str | float | bool]
+    apercu: Apercu
+    choix: Choix
 
 
 class Ia(BaseModel):

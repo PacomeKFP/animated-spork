@@ -14,14 +14,14 @@ function Diffuser({ edition: { cv, propose, partager: diffuser } }: { edition: E
   return (
     <Partage
       nom="Reprendre dans les CV des offres"
-      precision={`En-tête, thème et rubriques modifiées ici (${modifiees.map(({ titre }) => titre).join(", ") || "aucune"}) remplaceront ceux des CV de toutes les offres. Le métier visé et le profil restent propres à chaque offre.`}
+      precision={`${["L'en-tête", "le thème", ...modifiees.map(({ titre }) => titre)].join(", ")} : ces éléments remplaceront ceux de tous les CV, qui gardent leur métier visé et leur profil.`}
       partager={() => diffuser?.({ entete: { nom, coordonnees, photo }, sections: modifiees, style: cv.style })}
     />
   );
 }
 
 function Classeur({ profil, source }: { profil: Profil; source: Cv }) {
-  const propose = useMemo(() => composerPrincipal(source), [source]);
+  const propose = useMemo(() => composerPrincipal(source, profil.style), [source, profil.style]);
   const classeur = useClasseur(propose);
   const { cle, nom } = classeur.actif;
   const document = useDocument(cle, propose);
@@ -37,5 +37,5 @@ function Classeur({ profil, source }: { profil: Profil; source: Cv }) {
 
 export default function MesCv({ profil }: { profil: Profil }) {
   if (profil.cv) return <Classeur profil={profil} source={profil.cv} />;
-  return <p className="carte m-auto p-7 text-douce">Ton CV est en cours de mise en forme. Il s'affichera ici dans un instant.</p>;
+  return <p className="carte m-auto p-7 text-douce">Ton CV s'affichera ici dès qu'il sera prêt.</p>;
 }

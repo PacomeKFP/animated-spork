@@ -12,7 +12,7 @@ export const ranger = (liste: Theme[], theme: Theme) =>
 export function useMesThemes(partages: Theme[]): Collection {
   const [miens, enregistrer] = useFiche("themes", AUCUN);
   return {
-    themes: [...miens, ...partages.map((theme) => ({ ...theme, genre: "Partagés" }))],
+    themes: [...miens, ...partages],
     garder: (theme) => enregistrer(ranger(miens, theme)),
     retirer: (cle) => enregistrer(miens.filter((theme) => theme.cle !== cle)),
     intitule: "Enregistrer ce thème",

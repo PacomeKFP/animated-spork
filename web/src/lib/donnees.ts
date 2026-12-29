@@ -1,7 +1,8 @@
 import type { Etat } from "@/lib/admin";
+import { themeImporte } from "@/lib/apparence";
 import type { Cv } from "@/lib/cv";
 import type { Fiche } from "@/lib/memoire";
-import type { Theme } from "@/lib/styles";
+import type { Style, Theme } from "@/lib/styles";
 
 type Annonce = {
   id: string;
@@ -42,8 +43,8 @@ type Analyse = {
 
 export type Contact = { nom: string; role: string; type: "recrutement" | "equipe" | "stage"; lien: string };
 export type Offre = Annonce & Analyse & { tache?: Tache; score: number; joursRestants: number; contacts: Contact[] };
-export type Profil = { cle: string; nom: string; quete: string; cv: Cv | null; offres: Offre[]; themes: Theme[]; derniere: number };
-export type Contenu = Omit<Profil, "cle" | "offres" | "themes" | "derniere"> & {
+export type Profil = { cle: string; nom: string; quete: string; cv: Cv | null; offres: Offre[]; themes: Theme[]; style: Style | null; derniere: number };
+export type Contenu = Omit<Profil, "cle" | "offres" | "themes" | "style" | "derniere"> & {
   offres: Annonce[];
   analyses: Record<string, Analyse>;
   contacts: Record<string, Contact[]>;
@@ -91,14 +92,23 @@ function completer(annonce: Annonce, analyse: Analyse, contacts: Record<string, 
   };
 }
 
-export type Espace = { cle: string; etat: Etat; contenu: Contenu | null; notes: Record<string, Fiche>; themes: Theme[]; textes: Record<string, Tache> };
+export type Espace = {
+  cle: string;
+  etat: Etat;
+  contenu: Contenu | null;
+  notes: Record<string, Fiche>;
+  themes: Theme[];
+  style: Style | null;
+  textes: Record<string, Tache>;
+};
 
-export function construire({ cle, themes, textes, etat }: Espace, { nom, quete, cv, offres, analyses, contacts }: Contenu): Profil {
+export function construire({ cle, themes, style, textes, etat }: Espace, { nom, quete, cv, offres, analyses, contacts }: Contenu): Profil {
   const completes = offres.flatMap((annonce) => {
     const court = annonce.id.slice(0, 8);
     return analyses[court] ? [completer(annonce, analyses[court], contacts, textes[court])] : [];
   });
-  return { cle, nom, quete, cv, themes, derniere: etat.depuis ?? 0, offres: completes.sort((a, b) => b.score - a.score) };
+  const proposes = [...themeImporte(style), ...themes.map((theme) => ({ ...theme, genre: "Partagés" }))];
+  return { cle, nom, quete, cv, themes: proposes, style, derniere: etat.depuis ?? 0, offres: completes.sort((a, b) => b.score - a.score) };
 }
 
 const DELAI = 900;

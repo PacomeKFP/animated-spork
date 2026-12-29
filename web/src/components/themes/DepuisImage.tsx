@@ -4,32 +4,28 @@ import Attente from "@/components/Attente";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/lib/admin";
 import { lireImage } from "@/lib/image";
-import { POLICES } from "@/lib/polices";
 import { appeler } from "@/lib/session";
-import { type Axe, FORMES_DE_THEME, type Style } from "@/lib/styles";
+import type { Style } from "@/lib/styles";
 import { useTravail } from "@/lib/travaux";
 
-const LETTRES = Object.keys(POLICES);
-const AXES = (["titres", "parcours", "competences", "puces", "ornement"] as Axe[]).map((axe) => [axe, Object.keys(FORMES_DE_THEME[axe].choix)]);
-const CHOIX = { ...Object.fromEntries(AXES), police: LETTRES, titrage: LETTRES };
+const DETAIL = "Tu peux continuer à modifier le CV pendant ce temps.";
 
-const DETAIL = "Une à deux minutes si le modèle doit redémarrer. Tu peux continuer à modifier le CV.";
-
+type Lecture = Awaited<ReturnType<typeof lireImage>>;
 type Props = { changer: (style: Partial<Style>) => void };
 
-function Affiner({ apercu, changer }: Props & { apercu: string }) {
+function Affiner({ lecture: { apercu, choix }, changer }: Props & { lecture: Lecture }) {
   const { occupe, depuis, message, lancer } = useTravail("theme-image");
   const affiner = () =>
     lancer(async () => {
-      changer(await appeler<Partial<Style>>("/api/themes/image", "POST", { image: apercu, choix: CHOIX }));
-      return "Mise en page et polices ajustées.";
+      changer(await appeler<Partial<Style>>("/api/themes/image", "POST", { image: apercu, choix }));
+      return "Le thème est ajusté.";
     });
-  if (occupe) return <Attente titre="L'IA lit le modèle" detail={DETAIL} depuis={depuis} />;
+  if (occupe) return <Attente titre="Le thème se précise" detail={DETAIL} depuis={depuis} />;
   return (
     <div className="flex items-center gap-4 rounded-3xl bg-voile p-3">
       <img src={apercu} alt="Modèle importé" className="w-20 rounded-lg shadow-douce" />
       <div className="space-y-2 text-sm">
-        <p className="text-douce">{message || "Couleurs et colonnes reprises. L'IA peut aussi reconnaître les polices et les titres."}</p>
+        <p className="text-douce">{message || "Laisse l'IA rapprocher encore les détails du modèle."}</p>
         <Button genre="doux" taille="moyen" onClick={affiner}>
           <Sparkles /> Affiner avec l'IA
         </Button>
@@ -38,17 +34,17 @@ function Affiner({ apercu, changer }: Props & { apercu: string }) {
   );
 }
 
-let dernier = "";
+let derniere: Lecture | null = null;
 
 export default function DepuisImage(props: Props) {
-  const [apercu, setApercu] = useState(() => dernier);
+  const [lecture, retenir] = useState(() => derniere);
   const { occupe, message, lancer } = useAction();
   const importer = (fichier?: File) =>
     fichier &&
     lancer(async () => {
       const lu = await lireImage(fichier);
-      dernier = lu.apercu;
-      setApercu(dernier);
+      derniere = lu;
+      retenir(lu);
       props.changer(lu.style);
       return "";
     });
@@ -62,7 +58,7 @@ export default function DepuisImage(props: Props) {
         </span>
         <input type="file" accept="image/*,.pdf" className="sr-only" onChange={({ target }) => importer(target.files?.[0])} />
       </label>
-      {apercu && <Affiner {...props} apercu={apercu} />}
+      {lecture && <Affiner {...props} lecture={lecture} />}
     </div>
   );
 }

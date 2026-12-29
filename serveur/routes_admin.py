@@ -4,9 +4,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 
-from serveur import personnes, plateformes, reglages, rythme
+from serveur import apparence, personnes, plateformes, reglages, rythme
 from serveur.acces import Donnees, Existante, admin
-from serveur.demandes import Annonce
+from serveur.demandes import Annonce, Apparence
 
 Accord = Annotated[Literal["féminin", "masculin", "neutre"], Form()]
 POIDS_MAXIMUM = 10_000_000
@@ -37,6 +37,13 @@ def ajouter(requete: Request, stockage: Donnees, fichier: UploadFile, objectif: 
     except Exception as erreur:
         raise HTTPException(422, "Ce fichier est illisible.") from erreur
     requete.app.state.lancer(cle)
+    return cle
+
+
+@routes.put("/personnes/{cle}/apparence")
+def habiller(requete: Request, stockage: Donnees, cle: Existante, demande: Apparence):
+    apparence.deposer(stockage, cle, demande.model_dump())
+    requete.app.state.habiller(cle)
 
 
 @routes.post("/personnes/{cle}/actualiser")

@@ -1,12 +1,14 @@
 import { ExternalLink, FilePlus, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import AjoutAnnonce from "@/components/admin/AjoutAnnonce";
+import StyleDuCv from "@/components/admin/StyleDuCv";
 import Confirmation from "@/components/Confirmation";
 import Copier from "@/components/Copier";
 import Progression from "@/components/Progression";
 import { Outil } from "@/components/ui/champs";
 import { Monogramme, Puce } from "@/components/ui/reperes";
 import { enCours, type Personne as Fiche, useAction } from "@/lib/admin";
+import { donnerStyle } from "@/lib/apparence";
 import { appeler, lienPersonnel } from "@/lib/session";
 
 type Props = { personne: Fiche; recharger: () => Promise<void> };
@@ -66,6 +68,11 @@ function Outils({ personne, recharger, coller }: Props & { coller: () => void })
       await recharger();
       return "";
     });
+  const habiller = (fichier: File) =>
+    lancer(async () => {
+      await donnerStyle(personne.cle, fichier);
+      return "Style repris, sauf dans les CV déjà retouchés.";
+    });
   const bloque = occupe || enCours(personne.etat);
   return (
     <div className="flex flex-wrap items-center gap-0.5">
@@ -79,8 +86,9 @@ function Outils({ personne, recharger, coller }: Props & { coller: () => void })
       <Outil nom="Coller une annonce" disabled={bloque || !personne.offres} onClick={coller}>
         <FilePlus />
       </Outil>
+      <StyleDuCv occupe={occupe} choisir={habiller} />
       <Prudents personne={personne} agir={agir} />
-      {message && <p className="w-full text-sm text-argile-encre">{message}</p>}
+      {message && <p className="w-full text-sm">{message}</p>}
     </div>
   );
 }

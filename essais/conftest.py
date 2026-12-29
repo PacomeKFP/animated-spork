@@ -9,7 +9,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
-from serveur import annonces, api, assortiment, notation, preparation, sens, tri
+from serveur import annonces, api, apparence, assortiment, notation, preparation, sens, tri
 from serveur.stockage import Stockage
 from serveur.textes import simplifier
 
@@ -55,6 +55,7 @@ def modele(conversations, schema):
         "quete": ORIENTATION,
         "profils": {"profils": ["J'audite."]},
         "message": TEXTE,
+        "titres": {"titres": "souligne"},
         "intitules": {"intitules": ["Contrôle interne et risques"]},
     }
     return [json.dumps(next(valeur for cle, valeur in reponses.items() if cle in schema["properties"])) for _ in conversations]
@@ -82,6 +83,7 @@ def site(tmp_path, monkeypatch):
     stockage = Stockage(tmp_path / "donnees")
     travaux = {
         "lancer": lambda cle, collee=None: preparation.preparer(stockage, cle, modele, 10, collee),
+        "habiller": lambda cle: apparence.affiner(stockage, cle, modele),
         "rediger": lambda cle, identifiant: preparation.rediger_une(stockage, cle, modele, identifiant),
     }
     return TestClient(api.creer(stockage, pages, lambda _: modele, **travaux))

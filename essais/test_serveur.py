@@ -160,3 +160,13 @@ def test_le_rythme_relance_seulement_les_espaces_en_retard(site):
     stockage.ecrire("personnes", cle, "etat", valeur=etat | {"depuis": etat["depuis"] - 4 * rythme.JOUR})
     assert rythme.relancer_echues(stockage, relances.append) == 1
     assert relances == [cle]
+
+
+def test_le_style_du_cv_importe_devient_le_theme_par_defaut(site):
+    personne = ajouter(site)
+    assert site.get("/api/moi", headers=entrer(personne)).json()["style"] is None
+    demande = {"style": {"modele": "cv-importe", "titres": "nu", "largeur": 1}, "apercu": "data:image/jpeg;base64,AA", "choix": {"titres": ["nu", "souligne"]}}
+    chemin = f"/api/admin/personnes/{personne['cle']}/apparence"
+    assert site.put(chemin, json=demande, headers=entrer(personne)).status_code == 401
+    assert site.put(chemin, json=demande, headers=ADMIN).status_code == 200
+    assert site.get("/api/moi", headers=entrer(personne)).json()["style"] == {"modele": "cv-importe", "titres": "souligne", "largeur": 1}

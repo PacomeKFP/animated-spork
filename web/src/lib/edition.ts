@@ -85,7 +85,7 @@ export function useDocument(cle: string, propose: CvDocument) {
 
 export function useCv(profil: Profil, source: Cv, offre: Offre) {
   const [commun] = useFiche(`commun-${profil.cle}`, RIEN);
-  const propose = useMemo(() => fusionner(composer(source, offre), commun, nature(offre)), [source, offre, commun]);
+  const propose = useMemo(() => fusionner(composer(source, offre, profil.style), commun, nature(offre)), [source, offre, profil.style, commun]);
   const edition = useDocument(`cv-${offre.id}`, propose);
   return { ...edition, propose, contrat: nature(offre), themes: profil.themes, partager: (morceau: Commun) => partager(profil, morceau) };
 }

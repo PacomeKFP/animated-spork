@@ -4,21 +4,25 @@ import Dunes from "@/components/Dunes";
 import { Button } from "@/components/ui/button";
 import { Champ, Choix } from "@/components/ui/champs";
 import { useAction } from "@/lib/admin";
+import { donnerStyle } from "@/lib/apparence";
 import { enOptions } from "@/lib/options";
 import { appeler } from "@/lib/session";
 
 const ACCORDS = enOptions({ neutre: "Neutre", féminin: "Féminin", masculin: "Masculin" });
 
 async function envoyer(fichiers: File[], objectif: string, accord: string) {
+  const sansStyle: string[] = [];
   for (const fichier of fichiers) {
     const formulaire = new FormData();
     formulaire.set("fichier", fichier);
     formulaire.set("objectif", objectif);
     formulaire.set("accord", accord);
-    await appeler("/api/admin/personnes", "POST", formulaire).catch((echec: Error) => {
+    const cle = await appeler<string>("/api/admin/personnes", "POST", formulaire).catch((echec: Error) => {
       throw new Error(`${fichier.name} : ${echec.message}`);
     });
+    await donnerStyle(cle, fichier).catch(() => sansStyle.push(fichier.name));
   }
+  return sansStyle.length ? ` Thème standard pour ${sansStyle.join(", ")} : le style se relève sur un PDF lisible.` : "";
 }
 
 function Depot({ fichiers, choisir }: { fichiers: File[]; choisir: (fichiers: File[]) => void }) {
@@ -36,7 +40,7 @@ function Depot({ fichiers, choisir }: { fichiers: File[]; choisir: (fichiers: Fi
       </span>
       <span>
         <span className="block font-medium">{fichiers.map(({ name }) => name).join(", ") || "Déposer un ou plusieurs CV"}</span>
-        <span className="block text-sm text-douce">PDF, DOCX ou TXT. Un espace est créé pour chaque fichier.</span>
+        <span className="block text-sm text-douce">Un espace par fichier PDF, DOCX ou TXT, avec le style du CV pour les PDF.</span>
       </span>
       <input type="file" multiple accept=".pdf,.docx,.txt" className="sr-only" onChange={({ target }) => choisir([...(target.files ?? [])])} />
     </label>
@@ -50,11 +54,11 @@ export default function Ajout({ recharger }: { recharger: () => Promise<void> })
   const { occupe, message, lancer } = useAction();
   const creer = () =>
     lancer(async () => {
-      await envoyer(fichiers, objectif, accord);
+      const remarque = await envoyer(fichiers, objectif, accord);
       choisir([]);
       setObjectif("");
       await recharger();
-      return "Espace créé. L'avancement s'affiche ci-dessous et le lien fonctionne déjà.";
+      return `L'espace est créé et son lien fonctionne déjà.${remarque}`;
     });
   return (
     <section className="carte relative overflow-hidden bg-lilas-pale p-6 pb-20">
