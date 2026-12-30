@@ -45,19 +45,29 @@ function lireLettres({ fontFamily, fontWeight, fontStyle, fontSize, letterSpacin
   return { police, graisse, epaissi: penche && Number(fontWeight) >= 600, ...mesures, couleur: decoder(color) };
 }
 
+const CESURE = "\u00ad";
 /** Une césure devient un vrai tiret en fin de ligne et disparaît ailleurs. */
-const cesurer = (texte: string, coupe: boolean) => texte.replace(/\u00ad$/, coupe ? "-" : "").replaceAll("\u00ad", "");
+const cesurer = (texte: string, coupe: boolean) => texte.replace(/\u00ad$/, coupe ? "-" : "").replaceAll(CESURE, "");
+
+/** Cadres d'un passage, sans le tiret de césure que le navigateur compte aussi avec la lettre qui le suit. */
+function cadrer(noeud: Text, debut: number, fin: number) {
+  const zone = document.createRange();
+  const lire = (de: number, a: number) => {
+    zone.setStart(noeud, de);
+    zone.setEnd(noeud, a);
+    return [...zone.getClientRects()].filter(({ width }) => width > 0);
+  };
+  const tirets = noeud.data[debut - 1] === CESURE ? lire(debut - 1, debut).length : 0;
+  return lire(debut, fin).slice(tirets);
+}
 
 function* morceaux(noeud: Text) {
-  const zone = document.createRange();
   for (const { index, 0: mot } of noeud.data.matchAll(/\S+/g)) {
     const bout = index + mot.length;
     for (let debut = index, fin = bout; debut < bout; debut = fin, fin = bout) {
-      zone.setStart(noeud, debut);
-      zone.setEnd(noeud, fin);
-      while (fin > debut + 1 && zone.getClientRects().length > 1) zone.setEnd(noeud, --fin);
-      const [cadre] = zone.getClientRects();
-      if (cadre) yield { texte: cesurer(noeud.data.slice(debut, fin), fin < bout), cadre };
+      let cadres = cadrer(noeud, debut, fin);
+      while (fin > debut + 1 && cadres.length > 1) cadres = cadrer(noeud, debut, --fin);
+      if (cadres[0]) yield { texte: cesurer(noeud.data.slice(debut, fin), fin < bout), cadre: cadres[0] };
     }
   }
 }
