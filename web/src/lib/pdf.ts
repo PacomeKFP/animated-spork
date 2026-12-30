@@ -152,8 +152,7 @@ async function dessiner(feuille: HTMLElement) {
   const total = feuille.getBoundingClientRect().height;
   const contenu = relever(feuille);
   const outils = await preparer(contenu.mots);
-  const exact = feuille.querySelector("[data-mesure]")?.getAttribute("data-mesure") === "points";
-  for (const tranche of decouper(contenu.mots, total, exact)) remplir(outils, tranche, total, contenu);
+  for (const tranche of decouper(contenu.mots, total, feuille.dataset.mesure === "points")) remplir(outils, tranche, total, contenu);
   for (const image of releverImages(feuille)) await poserImage(outils.pdf.getPage(0), outils, image);
   return outils.pdf;
 }
