@@ -1,84 +1,113 @@
-import { BorderStyle, Document, type ISectionOptions, Packer, type Paragraph, ShadingType, Table, TableCell, TableRow, VerticalAlign, WidthType } from "docx";
-import type { CvDocument, Place } from "@/lib/cv";
-import type { Style } from "@/lib/styles";
+import { Document, type ISectionOptions, Packer, type Paragraph, type Table } from "docx";
+import type { CvDocument, Section } from "@/lib/cv";
+import { type Groupe, grouper, rangees } from "@/lib/groupes";
+import { brut } from "@/lib/riche";
 import { completer } from "@/lib/themes";
-import { type Encre, enTete, numerotation, rubrique, vide } from "@/lib/wordTextes";
+import { COLLEES, cellule, fondDe, type Marges, PAGE, PEU, tableau, tableauDe } from "@/lib/wordCases";
+import { enTete } from "@/lib/wordEntete";
+import { demiPoints, police, type StyleWord } from "@/lib/wordLettres";
+import { type Encre, etape, intitule, numerotation, rubrique, TAILLES, vide } from "@/lib/wordTextes";
 
-const PAGE = { largeur: 11906, hauteur: 16838 };
 const COLONNE = 3560;
 const MARGE = 850;
-const PEU = 280;
-const SANS = { style: BorderStyle.NONE, size: 0, color: "auto" };
-const AUCUNE = { top: SANS, bottom: SANS, left: SANS, right: SANS, insideHorizontal: SANS, insideVertical: SANS };
+const VINGTIEMES = 20;
 
-const hexa = (couleur: string) => couleur.slice(1).toUpperCase();
-
-function eclaircir(couleur: string, part = 0.88) {
-  const canaux = [1, 3, 5].map((debut) => Number.parseInt(couleur.slice(debut, debut + 2), 16));
-  return canaux
-    .map((canal) =>
-      Math.round(canal + (255 - canal) * part)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("");
+/** Marges en vingtièmes de point, reprises du CV importé quand il y en a un. */
+function marges({ gabarit }: StyleWord, zone: "entete" | "corps" | "cote", haut: number): Marges {
+  if (!gabarit) return { haut, gauche: MARGE * 0.7, droite: MARGE * 0.7 };
+  const [sommet, droite, , gauche] = gabarit[zone];
+  return { haut: sommet * VINGTIEMES, gauche: gauche * VINGTIEMES, droite: droite * VINGTIEMES };
 }
 
-function cellule(children: Paragraph[], largeur: number, fond?: string, haut = MARGE) {
-  return new TableCell({
-    children: children.length ? children : [vide()],
-    verticalAlign: VerticalAlign.TOP,
-    width: { size: largeur, type: WidthType.DXA },
-    margins: { top: haut, bottom: PEU, left: MARGE * 0.7, right: MARGE * 0.7 },
-    shading: fond ? { type: ShadingType.CLEAR, color: "auto", fill: fond } : undefined,
-  });
+/** Contenu d'une rubrique réparti sur plusieurs colonnes, comme à l'écran. */
+function repartir(section: Section, style: StyleWord, encre: Encre, colonnes: number) {
+  const largeurs = Array.from({ length: colonnes }, () => Math.floor((encre.utile ?? 0) / colonnes));
+  const cellules = section.elements.map((element) => cellule(etape(element, section, style, { ...encre, enCase: true }), largeurs[0], COLLEES));
+  while (cellules.length % colonnes) cellules.push(cellule([], largeurs[0], COLLEES));
+  const rangees = Array.from({ length: cellules.length / colonnes }, (_, rang) => cellules.slice(rang * colonnes, (rang + 1) * colonnes));
+  return [...(section.titre ? [intitule(section, style, encre)] : []), tableauDe(rangees, largeurs)];
 }
 
-function tableau(cellules: TableCell[], largeurs: number[], hauteur = 0) {
-  return new Table({
-    rows: [new TableRow({ children: cellules, height: hauteur ? { value: hauteur, rule: "atLeast" } : undefined })],
-    columnWidths: largeurs,
-    width: { size: PAGE.largeur, type: WidthType.DXA },
-    borders: AUCUNE,
-    layout: "fixed",
-  });
+function ecrire(section: Section, style: StyleWord, encre: Encre) {
+  const colonnes = section.colonnes ?? (section.place === "cote" && !encre.cote ? 2 : 1);
+  return colonnes > 1 && section.elements.length > 1 ? repartir(section, style, encre, colonnes) : rubrique(section, style, encre);
 }
 
-const fondDe = (nature: string, teinte: string) => (["plein", "bandeau"].includes(nature) ? hexa(teinte) : nature === "pale" ? eclaircir(teinte) : undefined);
+type Blocs = (sections: Section[], encre: Encre) => (Paragraph | Table)[];
 
-function enColonnes(cv: CvDocument, style: Style, blocs: (place: Place, encre: Encre) => Paragraph[]) {
-  const large = Math.round(COLONNE * style.largeur);
-  const dedans = style.entete === "cote";
-  const sombre = style.cote === "plein";
-  const cote = cellule(
-    [...(dedans ? enTete(cv, style, { sombre, etroite: true }) : []), ...blocs("cote", { sombre, etroite: true })],
-    large,
-    fondDe(style.cote, style.teinte),
-    dedans ? MARGE : PEU,
-  );
-  const corps = cellule(blocs("corps", { largeur: PAGE.largeur - large }), PAGE.largeur - large, undefined, dedans ? MARGE : PEU);
-  const aGauche = style.disposition === "gauche";
-  const largeurs = aGauche ? [large, PAGE.largeur - large] : [PAGE.largeur - large, large];
-  return tableau(aGauche ? [cote, corps] : [corps, cote], largeurs, PAGE.hauteur - (dedans ? MARGE + PEU + 60 : 3000));
+/** Des rubriques côte à côte deviennent les cellules d'un tableau sans bordure. */
+const enRangees =
+  (style: StyleWord): Blocs =>
+  (sections, encre) =>
+    rangees(sections).flatMap((rangee) => {
+      if (rangee.length === 1) return ecrire(rangee[0], style, encre);
+      const largeurs = rangee.map(({ largeur = 6 }) => Math.round(((encre.utile ?? 0) * largeur) / 6));
+      const remplir = (section: Section, i: number) =>
+        cellule(ecrire(section, style, { ...encre, enCase: true, utile: largeurs[i] - PEU }), largeurs[i], COLLEES);
+      return [tableau(rangee.map(remplir), largeurs)];
+    });
+
+function enColonnes(cv: CvDocument, style: StyleWord, { corps, cote }: Groupe, seul: boolean) {
+  const large = style.gabarit ? style.gabarit.colonne * VINGTIEMES : Math.round(COLONNE * style.largeur);
+  const [dansCote, dansCorps, sombre] = [style.entete === "cote", style.entete === "corps", style.cote === "plein"];
+  const [bords, bordsCorps] = [marges(style, "cote", dansCote ? MARGE : PEU), marges(style, "corps", dansCote || dansCorps ? MARGE : PEU)];
+  const blocs = enRangees(style);
+  const encreCote = { sombre, etroite: true, cote: true, utile: large - bords.gauche - bords.droite };
+  const encreCorps = { utile: PAGE.largeur - large - bordsCorps.gauche - bordsCorps.droite };
+  const cellules = [
+    cellule([...(dansCote ? enTete(cv, style, encreCote) : []), ...blocs(cote, encreCote)], large, bords, fondDe(style.cote, style.teinte)),
+    cellule([...(dansCorps ? enTete(cv, style, encreCorps) : []), ...blocs(corps, encreCorps)], PAGE.largeur - large, bordsCorps),
+  ];
+  const largeurs = [large, PAGE.largeur - large];
+  const hauteur = seul ? PAGE.hauteur - (dansCote || dansCorps ? 100 : 3000) : 0;
+  return style.disposition === "gauche" ? tableau(cellules, largeurs, hauteur) : tableau(cellules.toReversed(), largeurs.toReversed(), hauteur);
 }
 
-function composer(cv: CvDocument, style: Style): ISectionOptions["children"] {
-  const blocs = (place: Place, encre: Encre) =>
-    cv.sections.filter((section) => section.visible && section.place === place).flatMap((section) => rubrique(section, style, encre));
+function composer(cv: CvDocument, style: StyleWord): ISectionOptions["children"] {
+  const groupes = grouper(cv.sections);
+  const bords = marges(style, "corps", 0);
+  const utile = PAGE.largeur - bords.gauche - bords.droite;
+  const pleine = (sections: Section[]) => tableau([cellule(enRangees(style)(sections, { utile }), PAGE.largeur, { ...bords, haut: 0 })], [PAGE.largeur]);
   const colonnes = ["gauche", "droite"].includes(style.disposition);
+  const interne = colonnes && ["cote", "corps"].includes(style.entete);
   const fond = fondDe(style.entete, style.teinte);
-  const tete = tableau([cellule(enTete(cv, style, { sombre: style.entete === "bandeau" }), PAGE.largeur, fond, MARGE * 0.7)], [PAGE.largeur]);
-  const suite = blocs("libre", {});
-  if (colonnes) return [...(style.entete === "cote" ? [] : [tete, vide()]), enColonnes(cv, style, blocs), ...suite, vide()];
-  const pleine = cellule([...blocs("corps", {}), ...blocs("cote", {}), ...suite], PAGE.largeur, undefined, 0);
-  return [tete, vide(), tableau([pleine], [PAGE.largeur]), vide()];
+  const contenu = enTete(cv, style, { sombre: style.entete === "bandeau", utile });
+  const tete = tableau([cellule(contenu, PAGE.largeur, marges(style, "entete", MARGE * 0.7), fond)], [PAGE.largeur]);
+  const suite = groupes.flatMap((groupe) => {
+    if (groupe.bande) return [pleine([groupe.bande]), vide()];
+    const etroit = colonnes && (groupe.cote.length || groupes.length === 1 || interne);
+    return [etroit ? enColonnes(cv, style, groupe, groupes.length === 1) : pleine([...groupe.corps, ...groupe.cote]), vide()];
+  });
+  const libres = cv.sections.filter(({ visible, place }) => visible && place === "libre");
+  return [...(interne ? [] : [tete, vide()]), ...suite, ...(libres.length ? [pleine(libres), vide()] : [])];
 }
 
-/** CV en Word : mêmes textes, couleurs et colonnes, avec les polices présentes sur la plupart des ordinateurs. */
-export function creerWord(cv: CvDocument) {
-  const page = { size: { width: PAGE.largeur, height: PAGE.hauteur }, margin: { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 } };
-  const { nom, titre } = cv.entete;
-  const style = completer(cv.style);
-  const sections = [{ properties: { page }, children: composer(cv, style) }];
-  return Packer.toBlob(new Document({ creator: nom, title: `${titre}, ${nom}`, numbering: numerotation(style), sections }));
+/** Ordre de lecture sur une seule colonne : les petites rubriques de la colonne latérale se partagent les lignes du bas. */
+function enFile(sections: Section[]) {
+  const visibles = sections.filter(({ visible }) => visible);
+  const enBas = visibles.filter(({ place }) => place === "cote" || place === "libre");
+  const serrees = enBas.map((section) => (section.elements.length > 1 ? section : { ...section, largeur: 2 }));
+  return [...visibles.filter((section) => !enBas.includes(section)), ...serrees];
+}
+
+const SANS_MARGE = { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 };
+
+/** Sans fond de couleur, le CV devient un document ordinaire avec ses marges, plus simple à reprendre dans Word. */
+function mettreEnPage(cv: CvDocument, style: StyleWord): ISectionOptions {
+  const size = { width: PAGE.largeur, height: PAGE.hauteur };
+  const colonnes = ["gauche", "droite"].includes(style.disposition);
+  if (colonnes || fondDe(style.entete, style.teinte)) return { properties: { page: { size, margin: SANS_MARGE } }, children: composer(cv, style) };
+  const { haut, gauche, droite } = marges(style, "corps", MARGE * 0.7);
+  const encre = { utile: PAGE.largeur - gauche - droite };
+  const margin = { ...SANS_MARGE, top: haut, bottom: MARGE * 0.7, left: gauche, right: droite };
+  return { properties: { page: { size, margin } }, children: [...enTete(cv, style, encre), ...enRangees(style)(enFile(cv.sections), encre), vide()] };
+}
+
+/** CV en Word : mêmes textes, couleurs, tailles et colonnes, avec les polices présentes sur la plupart des ordinateurs. */
+export function creerWord(cv: CvDocument, echelle = 1) {
+  const [nom, titre] = [cv.entete.nom, cv.entete.titre].map(brut);
+  const style = { ...completer(cv.style), echelle };
+  const document = { run: { font: police(style.police), size: demiPoints(TAILLES.dates, style) } };
+  const reglages = { numbering: numerotation(style), styles: { default: { document } } };
+  return Packer.toBlob(new Document({ creator: nom, title: `${titre}, ${nom}`, ...reglages, sections: [mettreEnPage(cv, style)] }));
 }

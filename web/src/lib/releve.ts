@@ -1,4 +1,5 @@
 import type { Graisse, Police } from "@/lib/polices";
+import { textesDe } from "@/lib/selection";
 
 export type Couleur = [number, number, number, number];
 export type Mot = {
@@ -10,11 +11,15 @@ export type Mot = {
   taille: number;
   police: Police;
   graisse: Graisse;
+  epaissi: boolean;
   approche: number;
   couleur: Couleur;
 };
-export type Boite = { x: number; y: number; l: number; h: number; couleur: Couleur; rayon?: number; trait?: number };
-export type Image = { x: number; y: number; l: number; h: number; source: string; rayon: number };
+type Cadre = { x: number; y: number; l: number; h: number };
+export type Boite = Cadre & { couleur: Couleur; rayon?: number; trait?: number; sommets?: number[][] };
+export type Image = Cadre & { source: string; rayon: number };
+export type Dessin = { x: number; y: number; echelle: number; trace: string; couleur: Couleur };
+export type Lien = Cadre & { adresse: string };
 
 const pinceau = document.createElement("canvas").getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
 const connues = new Map<string, Couleur>();
@@ -31,10 +36,15 @@ function decoder(couleur: string): Couleur {
 }
 
 function lireLettres({ fontFamily, fontWeight, fontStyle, fontSize, letterSpacing, color }: CSSStyleDeclaration) {
-  const graisse: Graisse = Number(fontWeight) >= 700 ? "700" : fontStyle === "italic" ? "italique" : fontWeight === "600" ? "600" : "400";
+  const penche = fontStyle === "italic";
+  const graisse: Graisse = penche ? "italique" : Number(fontWeight) >= 700 ? "700" : fontWeight === "600" ? "600" : "400";
   const police = /CV ([\w-]+)/.exec(fontFamily)?.[1] as Police;
-  return { police, graisse, taille: Number.parseFloat(fontSize), approche: Number.parseFloat(letterSpacing) || 0, couleur: decoder(color) };
+  const mesures = { taille: Number.parseFloat(fontSize), approche: Number.parseFloat(letterSpacing) || 0 };
+  return { police, graisse, epaissi: penche && Number(fontWeight) >= 600, ...mesures, couleur: decoder(color) };
 }
+
+/** Une césure devient un vrai tiret en fin de ligne et disparaît ailleurs. */
+const cesurer = (texte: string, coupe: boolean) => texte.replace(/\u00ad$/, coupe ? "-" : "").replaceAll("\u00ad", "");
 
 function* morceaux(noeud: Text) {
   const zone = document.createRange();
@@ -45,22 +55,28 @@ function* morceaux(noeud: Text) {
       zone.setEnd(noeud, fin);
       while (fin > debut + 1 && zone.getClientRects().length > 1) zone.setEnd(noeud, --fin);
       const [cadre] = zone.getClientRects();
-      if (cadre) yield { texte: noeud.data.slice(debut, fin), cadre };
+      if (cadre) yield { texte: cesurer(noeud.data.slice(debut, fin), fin < bout), cadre };
     }
   }
 }
 
+/** Textes de la page, l'en-tête d'abord même quand il est dans une colonne. */
+function textesOrdonnes(feuille: HTMLElement) {
+  const entete = feuille.querySelector("header");
+  const textes = textesDe(feuille);
+  return [...textes.filter((texte) => entete?.contains(texte)), ...textes.filter((texte) => !entete?.contains(texte))];
+}
+
 export function releverMots(feuille: HTMLElement): Mot[] {
   const origine = feuille.getBoundingClientRect();
-  const noeuds = document.createTreeWalker(feuille, NodeFilter.SHOW_TEXT);
   const mots: Mot[] = [];
-  while (noeuds.nextNode()) {
-    const style = getComputedStyle(noeuds.currentNode.parentElement as Element);
+  for (const noeud of textesOrdonnes(feuille)) {
+    const style = getComputedStyle(noeud.parentElement as Element);
     const lettres = lireLettres(style);
     const casse = (texte: string) => (style.textTransform === "uppercase" ? texte.toLocaleUpperCase("fr") : texte);
     pinceau.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const { fontBoundingBoxAscent } = pinceau.measureText("x");
-    for (const { texte, cadre } of morceaux(noeuds.currentNode as Text)) {
+    for (const { texte, cadre } of morceaux(noeud)) {
       const haut = cadre.top - origine.top;
       const place = { x: cadre.left - origine.left, y: haut + fontBoundingBoxAscent, haut, bas: haut + cadre.height };
       mots.push({ texte: casse(texte), ...place, ...lettres });
@@ -84,30 +100,44 @@ function bordures(style: CSSStyleDeclaration, { x, y, l, h }: Omit<Boite, "coule
 const nombre = Number.parseFloat;
 const arrondir = (rayon: string, l: number, h: number) => Math.min(rayon.endsWith("%") ? (nombre(rayon) / 100) * l : nombre(rayon), l / 2, h / 2);
 
+const lirePolygone = (decoupe: string) => {
+  const sommets = /^polygon\((.*)\)$/.exec(decoupe)?.[1].split(",");
+  return sommets?.map((sommet) => sommet.trim().split(" ").map(nombre));
+};
+
 function puce(element: Element, { x, y }: { x: number; y: number }): Boite[] {
-  const { left, top, width, height, borderRadius, backgroundColor, content, position } = getComputedStyle(element, "::before");
-  if (content === "none" || position !== "absolute") return [];
-  const [l, h] = [nombre(width), nombre(height)];
+  const style = getComputedStyle(element, "::before");
+  if (style.content === "none" || style.position !== "absolute") return [];
+  const [l, h] = [nombre(style.width), nombre(style.height)];
   const retrait = nombre(getComputedStyle(element).borderLeftWidth);
-  return [{ x: x + retrait + nombre(left), y: y + nombre(top), l, h, couleur: decoder(backgroundColor), rayon: arrondir(borderRadius, l, h) }];
+  const cadre = { x: x + retrait + nombre(style.left), y: y + nombre(style.top), l, h };
+  const plein = { ...cadre, couleur: decoder(style.backgroundColor), rayon: arrondir(style.borderTopLeftRadius, l, h), sommets: lirePolygone(style.clipPath) };
+  return [plein, ...bordures(style, cadre)];
+}
+
+function estSouligne(texte: Text, feuille: HTMLElement) {
+  for (let element = texte.parentElement; element && element !== feuille; element = element.parentElement)
+    if (getComputedStyle(element).textDecorationLine.includes("underline")) return true;
+  return false;
 }
 
 function soulignes(feuille: HTMLElement, origine: DOMRect): Boite[] {
-  return [...feuille.querySelectorAll("u")].flatMap((element) => {
-    const { color, fontSize } = getComputedStyle(element);
-    const trait = nombre(fontSize) / 16;
-    const placer = ({ left, bottom, width }: DOMRect) => ({
-      x: left - origine.left,
-      y: bottom - origine.top - trait * 2,
-      l: width,
-      h: trait,
-      couleur: decoder(color),
+  const zone = document.createRange();
+  return textesDe(feuille)
+    .filter((texte) => texte.data.trim() && estSouligne(texte, feuille))
+    .flatMap((texte) => {
+      const { color, fontSize } = getComputedStyle(texte.parentElement as Element);
+      const trait = nombre(fontSize) / 16;
+      zone.selectNodeContents(texte);
+      const cadres = [...zone.getClientRects()];
+      return cadres.map(({ left, bottom, width }) => ({
+        ...{ x: left - origine.left, y: bottom - origine.top - trait * 2, l: width, h: trait },
+        couleur: decoder(color),
+      }));
     });
-    return [...element.getClientRects()].map(placer);
-  });
 }
 
-const COUCHES = [":scope > :is(header, .corps, aside)", ".decor *", "*"];
+const COUCHES = [":is(header, .corps, aside, .bande)", ".decor *", "*"];
 
 export function releverBoites(feuille: HTMLElement): Boite[] {
   const origine = feuille.getBoundingClientRect();
@@ -131,4 +161,25 @@ export function releverImages(feuille: HTMLElement): Image[] {
     const rayon = arrondir(getComputedStyle(image).borderTopLeftRadius, width, height);
     return { x: left - origine.left, y: top - origine.top, l: width, h: height, source: image.src, rayon };
   });
+}
+
+/** Icônes tracées, à redessiner dans le PDF. */
+export function releverDessins(feuille: HTMLElement): Dessin[] {
+  const origine = feuille.getBoundingClientRect();
+  return [...feuille.querySelectorAll<SVGSVGElement>("svg.icone")].map((icone) => {
+    const { left, top, height } = icone.getBoundingClientRect();
+    const trace = icone.querySelector("path")?.getAttribute("d") ?? "";
+    const couleur = decoder(getComputedStyle(icone).color);
+    return { x: left - origine.left, y: top - origine.top, echelle: height / icone.viewBox.baseVal.height, trace, couleur };
+  });
+}
+
+export function releverLiens(feuille: HTMLElement): Lien[] {
+  const origine = feuille.getBoundingClientRect();
+  return [...feuille.querySelectorAll<HTMLAnchorElement>("a[href]")].flatMap((lien) =>
+    [...lien.getClientRects()].map(({ left, top, width, height }) => ({
+      ...{ x: left - origine.left, y: top - origine.top, l: width, h: height },
+      adresse: lien.getAttribute("href") as string,
+    })),
+  );
 }

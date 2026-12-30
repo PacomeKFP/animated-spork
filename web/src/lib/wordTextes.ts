@@ -1,120 +1,100 @@
-import { AlignmentType, BorderStyle, ImageRun, type IRunOptions, LevelFormat, Paragraph, TabStopType, TextRun } from "docx";
-import { type CvDocument, type Element, FORMES, type Section } from "@/lib/cv";
-import type { Police } from "@/lib/polices";
-import type { Style } from "@/lib/styles";
+import { AlignmentType, BorderStyle, type IRunOptions, LevelFormat, Paragraph, TabStopType, TextRun } from "docx";
+import { type Element, FORMES, type Section } from "@/lib/cv";
+import type { Lettre, Role } from "@/lib/lettre";
+import { lettreDe } from "@/lib/mise";
+import { FORMES_DE_THEME } from "@/lib/styles";
+import { demiPoints, enParagraphe, enWord, hexa, morceler, police, type StyleWord } from "@/lib/wordLettres";
 
-export type Encre = { sombre?: boolean; etroite?: boolean; largeur?: number };
+/** Contexte d'écriture : fond sombre, colonne étroite, case d'un tableau et largeur utile en vingtièmes de point. */
+export type Encre = { sombre?: boolean; etroite?: boolean; cote?: boolean; enCase?: boolean; utile?: number };
 
-const COURANTES: Partial<Record<Police, string>> = {
-  inter: "Arial",
-  "work-sans": "Segoe UI",
-  montserrat: "Century Gothic",
-  poppins: "Century Gothic",
-  raleway: "Century Gothic",
-  jost: "Century Gothic",
-  "crimson-pro": "Times New Roman",
-  "source-serif-4": "Cambria",
-  "libre-baskerville": "Georgia",
-  "playfair-display": "Georgia",
-  lora: "Georgia",
-  "eb-garamond": "Garamond",
-  "cormorant-garamond": "Garamond",
-};
-const CORPS = 19;
+/** Tailles par défaut en points, les mêmes qu'à l'écran. */
+export const TAILLES = { grand: 22.5, moyen: 14.6, disponibilite: 9.1, coordonnees: 8.4, rubrique: 10.9, intitule: 9, dates: 8.1, lieu: 8.25, texte: 8.55 };
 const BORD = 10700;
-const police = (nom: Police) => COURANTES[nom] ?? "Calibri";
-const hexa = (couleur: string) => couleur.slice(1).toUpperCase();
 
 export const vide = () => new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 20, lineRule: "exact" } });
+export const teinteDe = (sombre: boolean | undefined, couleur?: string) => (sombre ? "FFFFFF" : couleur);
 
-/** Découpe « texte <b>gras</b> » en morceaux mis en forme. */
-function morceler(texte: string, style: Style, base: IRunOptions) {
-  const ouvertes = new Set<string>();
-  return texte.split(/(<\/?[biuc]>)/).flatMap((morceau) => {
-    const balise = /^<(\/?)([biuc])>$/.exec(morceau);
-    if (balise) {
-      if (balise[1]) ouvertes.delete(balise[2]);
-      else ouvertes.add(balise[2]);
-      return [];
-    }
-    if (!morceau) return [];
-    const forme = { bold: ouvertes.has("b") || base.bold, italics: ouvertes.has("i"), underline: ouvertes.has("u") ? {} : undefined };
-    return [
-      new TextRun({ font: police(style.police), size: CORPS, ...base, ...forme, ...(ouvertes.has("c") && { color: hexa(style.accent) }), text: morceau }),
-    ];
-  });
-}
+export type Ligne = { texte: string; role: Role; reglage?: Lettre; base: IRunOptions; after?: number };
 
-export function enTete({ entete: { titre, nom, disponibilite, coordonnees, photo } }: CvDocument, style: Style, { sombre, etroite }: Encre) {
-  const alignment = style.alignement === "centre" || style.entete === "centre" ? AlignmentType.CENTER : AlignmentType.LEFT;
-  const color = sombre ? "FFFFFF" : undefined;
-  const titrage = { font: police(style.titrage), bold: true };
-  const ligne = (texte: string, base: IRunOptions, after = 60) =>
-    new Paragraph({ alignment, spacing: { after }, children: morceler(texte, style, { color, ...base }) });
-  const contacts = coordonnees.filter(Boolean);
-  const data = photo ? Uint8Array.from(atob(photo.split(",")[1]), (lettre) => lettre.charCodeAt(0)) : null;
-  return [
-    ...(data ? [new Paragraph({ alignment, children: [new ImageRun({ type: "jpg", data, transformation: { width: 88, height: 88 } })] })] : []),
-    ligne(titre, { ...titrage, size: etroite ? 32 : 42, color: color ?? hexa(style.teinte) }),
-    ligne(nom, { ...titrage, size: etroite ? 24 : 27 }),
-    ...(disponibilite ? [ligne(disponibilite, { bold: true, color: color ?? hexa(style.accent) })] : []),
-    ...(etroite ? contacts : [contacts.join("  |  ")]).map((texte) => ligne(texte, { size: CORPS - 1 }, 30)),
-  ];
-}
-
-function intitule(titre: string, style: Style, { sombre }: Encre) {
-  const color = sombre ? "FFFFFF" : hexa(style.teinte);
-  const trait = ["souligne", "ligne", "court"].includes(style.titres);
+export function intitule({ titre, reglages }: Section, style: StyleWord, { sombre, cote, enCase }: Encre) {
+  const lettre = lettreDe(style, "rubrique", cote, reglages?.titre);
+  const color = lettre.couleur ? hexa(lettre.couleur) : teinteDe(sombre, hexa(style.teinte));
+  const trait = lettre.filet ? hexa(lettre.filet) : ["souligne", "ligne", "court"].includes(style.titres) && color;
+  const base = { font: police(style.titrage), bold: true, size: demiPoints(TAILLES.rubrique, style), color, allCaps: style.capitales };
   return new Paragraph({
-    keepNext: true,
+    keepNext: !enCase,
     spacing: { before: 200, after: 80 },
-    border: trait ? { bottom: { style: BorderStyle.SINGLE, size: 6, space: 2, color } } : undefined,
-    children: morceler(titre, style, { font: police(style.titrage), bold: true, size: 25, color, allCaps: style.capitales }),
+    border: trait ? { bottom: { style: BorderStyle.SINGLE, size: 6, space: 2, color: trait } } : undefined,
+    ...enParagraphe(lettre),
+    children: morceler(titre, style, { ...base, ...enWord(lettre, style) }),
   });
 }
 
-function etape({ titre, dates, lieu, lignes }: Element, section: Section, style: Style, { sombre, largeur = 11906 }: Encre) {
+/** Une ligne avec sa date calée à droite. */
+function ligneDatee(gauche: Ligne, dates: Ligne | null, style: StyleWord, encre: Encre) {
+  const [lettre, lettreDate] = [gauche, dates].map((ligne) => (ligne ? lettreDe(style, ligne.role, encre.cote, ligne.reglage) : {}));
+  const droite = [{ type: TabStopType.RIGHT, position: encre.utile || BORD }];
+  const date = dates?.texte ? [new TextRun({ text: "\t" }), ...morceler(dates.texte, style, { ...dates.base, ...enWord(lettreDate, style) })] : [];
+  const children = [...morceler(gauche.texte, style, { ...gauche.base, ...enWord(lettre, style) }), ...date];
+  return new Paragraph({ keepNext: !encre.enCase, tabStops: droite, spacing: { before: gauche.after }, ...enParagraphe(lettre), children });
+}
+
+function ecrits({ lignes, reglages }: Element, puces: boolean, style: StyleWord, { sombre, cote }: Encre) {
+  const lettre = lettreDe(style, puces ? "puces" : "texte", cote, reglages?.lignes);
+  const base = { font: police(style.police), size: demiPoints(TAILLES.texte, style), color: teinteDe(sombre), ...enWord(lettre, style) };
+  const reference = lettre.puce?.signe ?? style.puces;
+  return lignes.filter(Boolean).map(
+    (ligne) =>
+      new Paragraph({
+        spacing: { after: 20 },
+        ...enParagraphe({ ...lettre, avant: lettre.entre }),
+        numbering: puces ? { reference: `puce-${reference}`, level: 0 } : undefined,
+        children: morceler(ligne, style, base),
+      }),
+  );
+}
+
+export function etape(element: Element, section: Section, style: StyleWord, encre: Encre) {
+  const { titre, dates, lieu, reglages } = element;
   const forme = FORMES[section.forme];
-  const color = sombre ? "FFFFFF" : undefined;
-  const droite = [{ type: TabStopType.RIGHT, position: largeur - 11906 + BORD }];
-  const date = forme.dates && dates ? [new TextRun({ text: "\t", size: CORPS }), ...morceler(dates, style, { color, size: CORPS - 1 })] : [];
-  const tete = forme.titre && (titre || dates);
+  const base = { font: police(style.police), color: teinteDe(encre.sombre) };
+  const [grand, petit, tailleDate] = [TAILLES.intitule, TAILLES.lieu, TAILLES.dates].map((taille) => demiPoints(taille, style));
+  const date: Ligne | null = forme.dates && dates ? { texte: dates, role: "dates", reglage: reglages?.dates, base: { ...base, size: tailleDate } } : null;
+  const surLieu = style.dates === "lieu";
+  const tete = { texte: titre, role: "intitule", reglage: reglages?.titre, base: { ...base, size: grand, bold: true }, after: 90 } as const;
+  const place = {
+    texte: lieu,
+    role: "lieu",
+    reglage: reglages?.lieu,
+    base: { ...base, color: teinteDe(encre.sombre, "5F6368"), size: petit },
+    after: 0,
+  } as const;
   return [
-    ...(tete
-      ? [new Paragraph({ keepNext: true, tabStops: droite, spacing: { before: 90 }, children: [...morceler(titre, style, { color, bold: true }), ...date] })]
-      : []),
-    ...(forme.dates && lieu ? [new Paragraph({ keepNext: true, children: morceler(lieu, style, { color: color ?? "5F6368", size: CORPS - 1 }) })] : []),
-    ...lignes.filter(Boolean).map(
-      (ligne) =>
-        new Paragraph({
-          spacing: { after: 20 },
-          numbering: forme.puces ? { reference: "puces", level: 0 } : undefined,
-          children: morceler(ligne, style, { color }),
-        }),
-    ),
+    ...(forme.titre && (titre || (date && !surLieu)) ? [ligneDatee(tete, surLieu ? null : date, style, encre)] : []),
+    ...(forme.dates && (lieu || (date && surLieu)) ? [ligneDatee(place, surLieu ? date : null, style, encre)] : []),
+    ...ecrits(element, forme.puces, style, encre),
   ];
 }
 
-export function rubrique(section: Section, style: Style, encre: Encre) {
+export function rubrique(section: Section, style: StyleWord, encre: Encre) {
   const contenu = section.elements.flatMap((element) => etape(element, section, style, encre));
-  return contenu.length ? [...(section.titre ? [intitule(section.titre, style, encre)] : []), ...contenu] : [];
+  return contenu.length ? [...(section.titre ? [intitule(section, style, encre)] : []), ...contenu] : [];
 }
 
-const SIGNES: Record<string, string> = { rond: "•", tiret: "–", carre: "▪", aucune: "" };
+const SIGNES: Record<string, string> = { rond: "•", cercle: "○", tiret: "–", carre: "▪", losange: "◆", losanges: "❖", fleche: "➤", coche: "✓", aucune: "" };
 
-export const numerotation = ({ puces, accent }: Style) => ({
-  config: [
-    {
-      reference: "puces",
-      levels: [
-        {
-          level: 0,
-          format: LevelFormat.BULLET,
-          text: SIGNES[puces] ?? "•",
-          alignment: AlignmentType.LEFT,
-          style: { paragraph: { indent: { left: 240, hanging: 200 } }, run: { color: hexa(accent) } },
-        },
-      ],
-    },
-  ],
+const niveau = (signe: string, couleur: string, size: number) => ({
+  level: 0,
+  format: LevelFormat.BULLET,
+  text: SIGNES[signe] ?? "•",
+  alignment: AlignmentType.LEFT,
+  style: { paragraph: { indent: { left: 240, hanging: 200 } }, run: { color: hexa(couleur), size } },
+});
+
+export const numerotation = (style: StyleWord) => ({
+  config: Object.keys(FORMES_DE_THEME.puces.choix).map((signe) => ({
+    reference: `puce-${signe}`,
+    levels: [niveau(signe, style.roles?.puces?.puce?.couleur ?? style.accent, demiPoints(signe === "rond" ? TAILLES.texte : TAILLES.texte * 0.75, style))],
+  })),
 });

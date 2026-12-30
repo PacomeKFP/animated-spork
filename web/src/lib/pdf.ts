@@ -1,6 +1,18 @@
 import type { PDFDocument, PDFFont, PDFOperator, PDFPage, RGB } from "pdf-lib";
 import { adresse, type Graisse, type Police } from "@/lib/polices";
-import { type Boite, type Couleur, type Image, type Mot, releverBoites, releverImages, releverMots } from "@/lib/releve";
+import {
+  type Boite,
+  type Couleur,
+  type Dessin,
+  type Image,
+  type Lien,
+  type Mot,
+  releverBoites,
+  releverDessins,
+  releverImages,
+  releverLiens,
+  releverMots,
+} from "@/lib/releve";
 
 type Bibliotheque = typeof import("pdf-lib");
 type Outils = { pdf: PDFDocument; outil: Bibliotheque; polices: Record<string, PDFFont> };
@@ -53,13 +65,14 @@ function peindre(
   { outil }: Outils,
   { debut, fin, marge, derniere }: Tranche,
   total: number,
-  { x, y, l, h, couleur, rayon = 0, trait = 0 }: Boite,
+  { x, y, l, h, couleur, rayon = 0, trait = 0, sommets }: Boite,
 ) {
   const haut = Math.max(y, debut);
   const bas = Math.min(y + h, fin);
   if (bas <= haut) return;
   const color = encre(outil, couleur);
   const pose = { x: x * ECHELLE, y: PAGE.h - (y - debut + marge) * ECHELLE, scale: ECHELLE };
+  if (sommets) return page.drawSvgPath(`M${sommets.map(([a, b]) => `${(a * l) / 100},${(b * h) / 100}`).join("L")}z`, { ...pose, color });
   if (trait) {
     const milieu = { ...pose, x: (x + trait / 2) * ECHELLE, y: pose.y - (trait / 2) * ECHELLE };
     return page.drawSvgPath(contour(l - trait, h - trait, rayon - trait / 2), { ...milieu, borderColor: color, borderWidth: trait, borderOpacity: couleur[3] });
@@ -72,8 +85,22 @@ function peindre(
 
 function ecrireMot(page: PDFPage, { outil, polices }: Outils, { debut, marge }: Tranche, mot: Mot) {
   const place = { x: mot.x * ECHELLE, y: PAGE.h - (mot.y - debut + marge) * ECHELLE };
-  page.pushOperators(outil.setCharacterSpacing(mot.approche * ECHELLE));
+  const [r, v, b] = mot.couleur;
+  const contour = [outil.setTextRenderingMode(2), outil.setLineWidth((mot.taille * ECHELLE) / 28), outil.setStrokingRgbColor(r, v, b)];
+  page.pushOperators(outil.pushGraphicsState(), outil.setCharacterSpacing(mot.approche * ECHELLE), ...(mot.epaissi ? contour : []));
   page.drawText(`${mot.texte} `, { ...place, size: mot.taille * ECHELLE, font: polices[nommer(mot)], color: encre(outil, mot.couleur) });
+  page.pushOperators(outil.popGraphicsState());
+}
+
+function tracer(page: PDFPage, { outil }: Outils, { debut, marge }: Tranche, { x, y, echelle, trace, couleur }: Dessin) {
+  page.drawSvgPath(trace, { x: x * ECHELLE, y: PAGE.h - (y - debut + marge) * ECHELLE, scale: echelle * ECHELLE, color: encre(outil, couleur) });
+}
+
+function lier(page: PDFPage, { pdf, outil }: Outils, { debut, marge }: Tranche, { x, y, l, h, adresse: cible }: Lien) {
+  const haut = PAGE.h - (y - debut + marge) * ECHELLE;
+  const cadre = [x * ECHELLE, haut - h * ECHELLE, (x + l) * ECHELLE, haut];
+  const action = { Type: "Action", S: "URI", URI: outil.PDFString.of(cible) };
+  page.node.addAnnot(pdf.context.register(pdf.context.obj({ Type: "Annot", Subtype: "Link", Rect: cadre, Border: [0, 0, 0], A: action })));
 }
 
 function detourer({ moveTo, appendBezierCurve, clip, endPath, closePath }: Bibliotheque, x: number, y: number, cote: number): PDFOperator[] {
@@ -99,12 +126,15 @@ async function poserImage(page: PDFPage, { pdf, outil }: Outils, { x, y, l, h, s
 
 async function dessiner(feuille: HTMLElement) {
   const total = feuille.getBoundingClientRect().height;
-  const [mots, boites] = [releverMots(feuille), releverBoites(feuille)];
+  const [mots, boites, dessins, liens] = [releverMots(feuille), releverBoites(feuille), releverDessins(feuille), releverLiens(feuille)];
   const outils = await preparer(mots);
   for (const tranche of decouper(mots, total)) {
     const page = outils.pdf.addPage([PAGE.l, PAGE.h]);
+    const dedans = ({ y }: { y: number }) => y >= tranche.debut - 1 && y < tranche.fin;
     for (const boite of boites) peindre(page, outils, tranche, total, boite);
     for (const mot of mots) if (mot.haut >= tranche.debut - 1 && mot.bas <= tranche.fin + 1) ecrireMot(page, outils, tranche, mot);
+    for (const dessin of dessins.filter(dedans)) tracer(page, outils, tranche, dessin);
+    for (const lien of liens.filter(dedans)) lier(page, outils, tranche, lien);
   }
   for (const image of releverImages(feuille)) await poserImage(outils.pdf.getPage(0), outils, image);
   return outils.pdf;
