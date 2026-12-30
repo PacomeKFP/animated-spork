@@ -12,23 +12,25 @@ ANGLAIS_EXIGE = [
     (3, r"b2|bon niveau|good level|professionnel|maitrise|proficien"),
 ]
 MOTS_ANGLAIS = {"the", "and", "you", "with", "our", "will", "your", "for", "are", "team"}
-BAS, HAUT = 0.28, 0.47
+POIDS_TITRE, POIDS_PHRASES, POIDS_METIER = 0.24, 0.38, 0.38
+BAS, HAUT = 0.24, 0.5
+NOTIONS_PLEINES = 5
 
 
-def couvrir(demandees, connues):
-    poids = {nom: 1 + min(nombre, 3) / 2 for nom, nombre in demandees.items()}
-    return sum(poids[nom] for nom in demandees if nom in connues) / sum(poids.values()) if poids else 0
+def noter_missions(titre, phrases, metier):
+    """Intitulé proche des métiers visés, phrases proches du parcours, phrases proches des métiers visés : réglé sur 482 offres jugées une à une."""
+    proche = POIDS_TITRE * titre + POIDS_PHRASES * phrases + POIDS_METIER * metier
+    return 4 * np.clip((proche - BAS) / (HAUT - BAS), 0, 1)
 
 
-def noter_missions(proximites, titre, couverture):
-    meilleures = np.sort(proximites.max(axis=1))[::-1][:8].mean() if proximites.size else titre
-    proche = np.clip((0.6 * meilleures + 0.4 * titre - BAS) / (HAUT - BAS), 0, 1)
-    return round(float(2.6 * proche + min(1.4, 1.75 * couverture)), 1)
+def couvrir(demandees, connues, raretes):
+    """Part des compétences demandées que le CV contient. Une compétence rare compte plus qu'un mot présent partout."""
+    poids = {nom: raretes.get(nom, 1) for nom in demandees}
+    return sum(poids[nom] for nom in demandees if nom in connues) / (sum(poids.values()) + 3)
 
 
-def noter_notions(demandees, couverture, missions):
-    confiance = min(1, len(demandees) / 4)
-    return round(confiance * min(4, 5.4 * couverture) + (1 - confiance) * missions, 1)
+def noter_notions(couverture):
+    return np.minimum(4, NOTIONS_PLEINES * couverture)
 
 
 def noter_etudes(texte, etudes, contrat):

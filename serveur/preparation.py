@@ -8,11 +8,9 @@ from serveur.annonces import annonce
 from serveur.dossier import constituer, ebaucher
 from serveur.espace import Espace
 from serveur.fiches import interroger, lire_annonces, presenter
-from serveur.fonds import proposer
-from serveur.notation import noter_toutes, totaliser
 from serveur.plateformes import actives
+from serveur.recherche import fouiller
 from serveur.redaction import rediger
-from serveur.sens import comparer
 from serveur.suivi import securiser
 from serveur.taches import terminer
 from serveur.textes import contient
@@ -20,8 +18,6 @@ from serveur.tri import classer, deviner_mots, filtrer, panacher
 
 LOT = 12
 PRETRI = 700
-LECTURES = 180
-POIDS_METIER = 45
 
 
 class Preparation(Espace):
@@ -34,16 +30,15 @@ class Preparation(Espace):
             self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10])
 
     def fouiller(self, maximum):
-        """Annonces déjà lues en entier, classées sur leur texte et sur la proximité du métier."""
-        recherche, deja = self.contenu["recherche"], {offre["id"] for offre in self.contenu["offres"]}
-        lues = proposer(self.stockage.racine, self.catalogues, recherche, self.lu["notions"], LECTURES)
-        candidates = [offre for offre in lues if offre["id"] not in deja and not any(contient(offre["titre"], mot) for mot in recherche["exclus"])]
-        if not candidates:
-            return []
-        analyses = noter_toutes(candidates, self.lu, self.vises(), recherche["contrats"], detail=False)
-        metiers = comparer([offre["titre"] for offre in candidates], self.vises()).max(axis=1)
-        notes = [totaliser(analyses[offre["id"][:8]]["notes"]) + POIDS_METIER * proche for offre, proche in zip(candidates, metiers, strict=True)]
-        return [candidates[rang] for rang in sorted(range(len(notes)), key=lambda rang: -notes[rang])[:maximum]]
+        """Annonces déjà lues en entier, classées sur leur contenu et sur les métiers visés."""
+        recherche = self.contenu["recherche"]
+        deja = {offre["id"] for offre in self.contenu["offres"]}
+        trouvees, self.indexees = fouiller(self.stockage.racine, self.catalogues, recherche["contrats"], self.lu, self.vises())
+        candidates = [
+            trouvee for trouvee in trouvees if trouvee[1]["id"] not in deja and not any(contient(trouvee[1]["titre"], mot) for mot in recherche["exclus"])
+        ]
+        self.prets |= {offre["id"]: vecteurs for _, offre, vecteurs in candidates}
+        return self.retenir([offre for _, offre, _ in candidates])[:maximum]
 
     def chercher(self, maximum, etape="offres"):
         recherche = self.contenu["recherche"]
@@ -51,9 +46,9 @@ class Preparation(Espace):
         self.faites = 0
         with ThreadPoolExecutor(1) as equipe:
             directes = equipe.submit(interroger, self.fonctions, recherche)
-            completes = self.fouiller(maximum * 2 // 3)
+            completes = self.fouiller(maximum * 4 // 5)
             self.lire_offres(completes, maximum, etape)
-            proches = [presenter(ligne) for ligne in filtrer(self.catalogue, recherche, PRETRI)]
+            proches = [presenter(ligne) for ligne in filtrer(self.catalogue, recherche, PRETRI) if ligne["url"] not in self.indexees]
             self.lues = len(self.catalogue) + len(directes.result())
         classees = classer(proches + directes.result(), recherche, self.vises(), self.contenu["offres"])
         self.lire_offres(lire_annonces(panacher(classees, maximum - len(completes))), maximum, etape)
@@ -71,6 +66,7 @@ class Preparation(Espace):
             if collee:
                 self.ajouter([annonce(**collee)])
             else:
+                self.renoter()
                 self.chercher(self.maximum // 2 if self.neuf else self.maximum)
             self.structurer(promesse)
         if self.neuf and not collee:

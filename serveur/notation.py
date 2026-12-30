@@ -10,10 +10,12 @@ from serveur.lecture import relever
 from serveur.sens import encoder
 from serveur.textes import simplifier
 
+PHRASES = 30
+
 
 def decouper(description):
     morceaux = (re.sub(r"\s+", " ", morceau).strip(" -•#") for morceau in re.split(r"\n|(?<=[.;!?])\s+", description))
-    return list(dict.fromkeys(morceau[:260] for morceau in morceaux if len(morceau) > 35))[:20]
+    return list(dict.fromkeys(morceau[:260] for morceau in morceaux if len(morceau) > 35))[:PHRASES]
 
 
 def reserves(notes, manquantes, annees, anglais, ecart):
@@ -39,17 +41,27 @@ def conclure(notes, communes, manquantes):
     return f"{debut}{appui}{reserve}."
 
 
-def noter(offre, lu, proximites, titre, contrats):
+def moyenne_haute(valeurs, nombre):
+    return float(np.sort(valeurs)[-nombre:].mean())
+
+
+def mesurer(vecteurs, connus, voulus):
+    """La première ligne est l'intitulé, les suivantes les phrases de l'annonce."""
+    phrases = vecteurs[1:] if len(vecteurs) > 1 else vecteurs
+    parcours, metier = (phrases @ connus.T).max(axis=1), (phrases @ voulus.T).max(axis=1)
+    return moyenne_haute(voulus @ vecteurs[0], 3), moyenne_haute(parcours, 8), moyenne_haute(metier, 3)
+
+
+def noter(offre, lu, mesures, contrats):
     texte = simplifier(f"{offre['titre']} {offre['description']}")
     demandees = relever(f"{offre['titre']} {offre['titre']} {offre['description']}")
     communes = sorted((nom for nom in demandees if nom in lu["notions"]), key=lambda nom: -demandees[nom])
     manquantes = sorted((nom for nom in demandees if nom not in lu["notions"] and demandees[nom] > 1), key=lambda nom: -demandees[nom])
-    couverture = couvrir(demandees, lu["notions"])
-    missions = noter_missions(proximites, titre, couverture)
     etudes, annees = noter_etudes(texte, lu["etudes"], contrat_de(offre))
     anglais, exige = noter_anglais(texte, lu["anglais"])
     lieu, ecart = noter_lieu(offre, lu["points"], contrats)
-    notes = [missions, noter_notions(demandees, couverture, missions), etudes, round(anglais, 1), lieu]
+    couverture = couvrir(demandees, lu["notions"], lu.get("raretes", {}))
+    notes = [round(float(noter_missions(*mesures)), 1), round(float(noter_notions(couverture)), 1), etudes, round(anglais, 1), lieu]
     return {
         "notes": notes,
         "verdict": conclure(notes, communes, manquantes),
@@ -60,23 +72,18 @@ def noter(offre, lu, proximites, titre, contrats):
     }
 
 
-def rapprocher_titres(offres, connus, vises):
-    titres = encoder([offre["titre"] for offre in offres])
-    parcours = np.sort(titres @ connus.T, axis=1)[:, -5:].mean(axis=1)
-    return np.maximum(parcours, 0.55 * (titres @ encoder(vises).T).max(axis=1)) if vises else parcours
+def vectoriser(offres):
+    """Un tableau par annonce : son intitulé, puis ses phrases. Une phrase présente dans plusieurs annonces n'est calculée qu'une fois."""
+    textes = [[offre["titre"], *decouper(offre["description"])] for offre in offres]
+    rangs = {ligne: rang for rang, ligne in enumerate(dict.fromkeys(ligne for lignes in textes for ligne in lignes))}
+    vecteurs = encoder(list(rangs))
+    return [vecteurs[[rangs[ligne] for ligne in lignes]] for lignes in textes]
 
 
-def noter_toutes(offres, lu, vises, contrats, detail=True):
-    """Sans détail, les phrases de l'annonce ne sont pas comparées une à une : assez pour présélectionner des centaines de textes."""
-    if not offres:
-        return {}
-    decoupes = [decouper(offre["description"]) if detail else [] for offre in offres]
-    connus = encoder(lu["passages"])
-    titres = rapprocher_titres(offres, connus, vises)
-    lignes = encoder([ligne for decoupe in decoupes for ligne in decoupe] or ["vide"]) @ connus.T
-    debuts = np.cumsum([0, *map(len, decoupes)])
-    resultats = {}
-    for rang, offre in enumerate(offres):
-        proximites = lignes[debuts[rang] : debuts[rang + 1]]
-        resultats[offre["id"][:8]] = noter(offre, lu, proximites, float(titres[rang]), contrats)
-    return resultats
+def noter_toutes(offres, lu, vises, contrats, prets=None):
+    """`prets` contient les vecteurs déjà calculés dans l'index, par identifiant d'offre."""
+    prets = prets or {}
+    restantes = [offre for offre in offres if offre["id"] not in prets]
+    vecteurs = prets | dict(zip([offre["id"] for offre in restantes], vectoriser(restantes) if restantes else [], strict=True))
+    connus, voulus = encoder(lu["passages"]), encoder(vises or lu["passages"])
+    return {offre["id"][:8]: noter(offre, lu, mesurer(vecteurs[offre["id"]], connus, voulus), contrats) for offre in offres}

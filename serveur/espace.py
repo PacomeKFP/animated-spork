@@ -28,7 +28,8 @@ class Espace:
         self.contenu = stockage.lire("personnes", cle, "contenu")
         if self.contenu:
             fusionner(stockage, cle, self.contenu)
-        self.lu = lire(self.texte, self.fiche["objectif"])
+        self.lu = lire(self.texte, self.fiche["objectif"]) | {"raretes": stockage.lire("raretes", defaut={})}
+        self.prets = {}
         self.neuf = not self.contenu or not self.contenu["cv"]
 
     def suivre(self, *etat):
@@ -50,13 +51,25 @@ class Espace:
         gardees = [offre for offre in offres if self.convient(offre)]
         return [offre for rang, offre in enumerate(gardees) if not est_double(offre, [*self.contenu["offres"], *gardees[:rang]])]
 
-    def ajouter(self, offres):
-        analyses = noter_toutes(offres, self.lu, self.vises(), self.contenu["recherche"]["contrats"])
+    def analyser(self, offres):
+        lisibles = [offre | {"description": ""} if offre.get("apercu") else offre for offre in offres]
+        analyses = noter_toutes(lisibles, self.lu, self.vises(), self.contenu["recherche"]["contrats"], self.prets)
         for offre in offres:
             if offre.get("apercu"):
                 analyse = analyses[offre["id"][:8]]
                 missions, notions, *reste = analyse["notes"]
                 analyse |= {"vigilance": [INTITULE_SEUL], "notes": [round(PRUDENCE * missions, 1), round(PRUDENCE * notions, 1), *reste]}
+        return analyses
+
+    def renoter(self):
+        """Les offres déjà trouvées passent sur l'échelle actuelle et gardent leurs textes."""
+        for court, analyse in self.analyser(self.contenu["offres"]).items():
+            if court in self.contenu["analyses"]:
+                self.contenu["analyses"][court]["notes"] = analyse["notes"]
+
+    def ajouter(self, offres):
+        analyses = self.analyser(offres)
+        for offre in offres:
             offre |= {"description": offre["description"] or APERCU, "contrat": nommer_contrat(offre)}
         nouvelles = {offre["id"] for offre in offres}
         self.contenu["analyses"] |= analyses

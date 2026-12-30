@@ -1,4 +1,4 @@
-"""Fonds des annonces complètes : un fichier par site, cherché par contrat et par notions."""
+"""Fonds des annonces complètes : un fichier par site, avec les notions relevées dans chaque texte."""
 
 import json
 import shutil
@@ -6,13 +6,10 @@ import sqlite3
 import tempfile
 import time
 import zlib
-from contextlib import closing
-from math import log
 from pathlib import Path
 
 from serveur.annonces import contrat_de
 from serveur.lecture import relever
-from serveur.textes import simplifier
 
 TABLES = (
     "create table if not exists reperes (url text primary key, titre text, nature text, notions text)",
@@ -54,33 +51,3 @@ class Fonds:
         shutil.copy(self.travail, provisoire)
         provisoire.replace(self.depot)
         self.stockage.ecrire("fonds", self.cle, valeur={"lues": lues, "attente": attente, "date": time.time()})
-
-
-def lire_reperes(chemin, contrats):
-    with closing(sqlite3.connect(f"file:{chemin}?mode=ro&immutable=1", uri=True)) as base:
-        lignes = base.execute(f"select url, titre, notions from reperes where nature in ({','.join('?' * len(contrats))})", list(contrats))
-        return [(chemin, url, titre, json.loads(notions)) for url, titre, notions in lignes]
-
-
-def ouvrir_annonces(choisies):
-    for chemin in {chemin for chemin, *_ in choisies}:
-        with closing(sqlite3.connect(f"file:{chemin}?mode=ro&immutable=1", uri=True)) as base:
-            for _, url, *_ in (choisie for choisie in choisies if choisie[0] == chemin):
-                yield json.loads(zlib.decompress(base.execute("select offre from annonces where url = ?", (url,)).fetchone()[0]))
-
-
-def proposer(racine, cles, recherche, connues, maximum):
-    """Annonces dont le texte complet partage le plus de notions rares avec le CV, ou dont l'intitulé est recherché."""
-    chemins = [chemin for cle in cles if (chemin := racine / "fonds" / f"{cle}.db").exists()]
-    reperes = [repere for chemin in chemins for repere in lire_reperes(chemin, recherche["contrats"])]
-    vues = {nom: sum(nom in notions for *_, notions in reperes) for nom in connues}
-    rarete = {nom: log(len(reperes) / nombre) for nom, nombre in vues.items() if nombre}
-    termes = [set(simplifier(mot).split()) for mot in recherche["mots"] if simplifier(mot)]
-
-    def peser(repere):
-        *_, titre, notions = repere
-        mots = set(simplifier(titre).split())
-        part = sum(rarete[nom] for nom in notions if nom in rarete) / (len(notions) + 2)
-        return part + sum(0.4 * len(terme) for terme in termes if terme <= mots)
-
-    return list(ouvrir_annonces(sorted(reperes, key=peser, reverse=True)[:maximum]))

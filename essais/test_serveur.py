@@ -3,10 +3,11 @@
 import json
 
 import httpx
+import numpy as np
 import pytest
 
 from essais.conftest import CV, OFFRE, encoder
-from serveur import apports, collecte, fonds, priorites, rythme, sens
+from serveur import apports, collecte, criteres, index, notation, priorites, recherche, rythme, sens
 from serveur.stockage import Stockage
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
@@ -193,14 +194,43 @@ def completer(offre):
     return {cle: valeur for cle, valeur in offre.items() if cle != "plateforme"} | {"description": OFFRE["description"]}
 
 
-def test_le_fonds_suit_les_annonces_publiees(tmp_path, monkeypatch):
-    monkeypatch.setattr(collecte, "completer", completer)
+def test_la_recherche_lit_le_contenu_des_annonces_publiees(tmp_path, monkeypatch):
     monkeypatch.setattr(collecte, "INTERVALLE", 0)
-    depot, recherche = Stockage(tmp_path), {"contrats": ["stage"], "mots": ["audit"]}
-    collecte.collecter(depot, "stagefr", [fiche(1), fiche(2), fiche("3/disparue")], 60)
-    assert [offre["titre"] for offre in fonds.proposer(tmp_path, ["stagefr"], recherche, {"Excel": 1}, 9)] == ["Stage audit interne"] * 2
-    collecte.collecter(depot, "stagefr", [fiche(2), fiche("4/disparue")], 60)
-    assert [offre["url"] for offre in fonds.proposer(tmp_path, ["stagefr"], recherche, {}, 9)] == ["https://exemple.fr/2"]
+    monkeypatch.setattr(
+        collecte, "completer", lambda offre: completer(offre) | ({"description": "Entretien des espaces verts. " * 12} if "vague" in offre["url"] else {})
+    )
+    for module in (notation, recherche):
+        monkeypatch.setattr(module, "encoder", encoder)
+    depot, lu = Stockage(tmp_path), {"passages": [OFFRE["description"][:200]], "notions": {"Excel": 1}}
+
+    def chercher():
+        index.indexer(depot, "stagefr")
+        trouvees, vues = recherche.fouiller(tmp_path, ["stagefr"], ["stage"], lu, ["Audit"])
+        return [offre["url"] for _, offre, _ in trouvees], vues
+
+    collecte.collecter(depot, "stagefr", [fiche("1/vague", "Stage"), fiche(2, "Stage"), fiche("3/disparue")], 60)
+    assert index.en_retard(depot, ["stagefr"]) == 2
+    assert chercher() == (["https://exemple.fr/2", "https://exemple.fr/1/vague"], {"https://exemple.fr/2", "https://exemple.fr/1/vague"})
+    assert index.en_retard(depot, ["stagefr"]) == 0
+    collecte.collecter(depot, "stagefr", [fiche(2, "Stage"), fiche("4/disparue")], 60)
+    assert chercher()[0] == ["https://exemple.fr/2"]
+
+
+def test_la_moyenne_des_meilleures_phrases():
+    valeurs, debuts = np.array([-1, 0.9, 0.1, 0.5, -1, 0.3]), np.array([0, 4, 6])
+    assert np.allclose(recherche.moyenne_hautes(valeurs, debuts, 2), [0.7, -0.35])
+
+
+def test_la_note_rapide_est_celle_de_l_examen_detaille():
+    tirage = np.random.default_rng(1)
+    vecteurs, connus, voulus = (
+        lignes / np.linalg.norm(lignes, axis=1, keepdims=True) for lignes in (tirage.random((12, 64)), tirage.random((9, 64)), tirage.random((4, 64)))
+    )
+    lu = {"notions": {"Excel": 1}, "raretes": {"Excel": 3}}
+    fiches = [{"notions": {"Excel": 1, "SQL": 1}}]
+    rapide = recherche.survoler({"fiches": fiches, "debuts": np.array([0, 12]), "vecteurs": vecteurs * index.FINESSE}, connus, voulus, lu)[0]
+    missions = criteres.noter_missions(*notation.mesurer(vecteurs, connus, voulus))
+    assert np.isclose(rapide, 30 * missions + 25 * criteres.noter_notions(3 / 7))
 
 
 def test_un_releve_tronque_ne_vide_pas_le_fonds(tmp_path, monkeypatch):
@@ -231,3 +261,14 @@ def test_la_collecte_s_arrete_quand_un_site_refuse(tmp_path, monkeypatch):
     monkeypatch.setattr(collecte, "INTERVALLE", 0)
     collecte.collecter(Stockage(tmp_path), "stagefr", [fiche(f"{rang}/refus") for rang in range(20)], 60)
     assert len(demandes) == collecte.REFUS_MAXIMUM
+
+
+def test_actualiser_renote_les_offres_et_garde_leurs_textes(site):
+    personne, stockage = ajouter(site), site.app.state.stockage
+    contenu = stockage.lire("personnes", personne["cle"], "contenu")
+    court, avant = next(iter(contenu["analyses"].items()))
+    contenu["analyses"][court] = avant | {"notes": [0, 0, 0, 0, 0]}
+    stockage.ecrire("personnes", personne["cle"], "contenu", valeur=contenu)
+    site.post(f"/api/admin/personnes/{personne['cle']}/actualiser", headers=ADMIN)
+    apres = stockage.lire("personnes", personne["cle"], "contenu")["analyses"][court]
+    assert (apres["notes"], apres["profil"]) == (avant["notes"], avant["profil"])

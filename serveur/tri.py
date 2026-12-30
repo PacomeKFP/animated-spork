@@ -1,6 +1,7 @@
 """Tri rapide de centaines de milliers d'intitulés."""
 
 from collections import Counter
+from functools import lru_cache
 from math import log
 from pathlib import Path
 
@@ -50,9 +51,21 @@ def signature(offre):
     return frozenset(simplifier(f"{offre['titre']} {offre['entreprise']}").split()) - VIDES
 
 
+@lru_cache(20_000)
+def reduire(texte):
+    return frozenset(simplifier(texte).split()) - VIDES
+
+
+@lru_cache(20_000)
+def meme_societe(une, autre):
+    """« Safran » et « Safran, CDD et stages » désignent le même employeur."""
+    une, autre = simplifier(une)[:12], simplifier(autre)[:12]
+    return une.startswith(autre) or autre.startswith(une)
+
+
 def est_double(offre, connues):
-    societe, mots = simplifier(offre["entreprise"])[:12], set(simplifier(offre["titre"]).split()) - VIDES
-    memes = [set(simplifier(autre["titre"]).split()) - VIDES for autre in connues if simplifier(autre["entreprise"])[:12] == societe]
+    mots = reduire(offre["titre"])
+    memes = (reduire(autre["titre"]) for autre in connues if meme_societe(offre["entreprise"], autre["entreprise"]))
     return any(len(mots & autres) >= 0.7 * max(len(mots), len(autres), 1) for autres in memes)
 
 

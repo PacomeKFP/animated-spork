@@ -7,8 +7,9 @@ import modal
 
 DONNEES = "/donnees"
 PASSAGE = 55 * 60
+RETARD = 500
 SENS = "ibm-granite/granite-embedding-97m-multilingual-r2"
-FICHIERS = ["tokenizer.json", "onnx/model_quint8_avx2.onnx"]
+FICHIERS = ["tokenizer.json", "onnx/model.onnx"]
 PAQUETS = ["fastapi==0.170.3", "python-multipart==0.0.37", "pypdf==7.4.2", "httpx==0.29.0", "cryptography==51.0.1"]
 
 app = modal.App("candidatures")
@@ -29,7 +30,13 @@ def ajouter_serveur(image):
 
 base = modal.Image.debian_slim(python_version="3.13").uv_pip_install(*PAQUETS)
 site = ajouter_serveur(base).add_local_dir("web/dist", "/pages")
-calcul = ajouter_serveur(base.uv_pip_install("numpy", "onnxruntime", "tokenizers<1", "huggingface_hub").run_function(installer_sens))
+
+
+def avec_sens(moteur):
+    return ajouter_serveur(base.uv_pip_install("numpy", moteur, "tokenizers<1", "huggingface_hub").run_function(installer_sens))
+
+
+calcul, calcul_gpu = avec_sens("onnxruntime"), avec_sens("onnxruntime-gpu[cuda,cudnn]")
 commun = {"volumes": {DONNEES: volume}, "secrets": [secret]}
 
 
@@ -47,7 +54,7 @@ def moteur(stockage):
     return par_api(ia) if ia["moteur"] == "api" else interne()
 
 
-@app.function(image=calcul, cpu=8, memory=2048, timeout=1800, max_containers=5, scaledown_window=10, **commun)
+@app.function(image=calcul, cpu=8, memory=(2048, 8192), timeout=1800, max_containers=8, scaledown_window=10, **commun)
 def preparer(cle, annonce=None):
     from serveur.preparation import preparer as derouler
     from serveur.reglages import lire_ia
@@ -116,14 +123,30 @@ def actualiser_catalogue():
         ordonner.spawn(cle)
 
 
+@app.function(image=calcul_gpu, gpu="L4", cpu=2, memory=(4096, 16_384), timeout=3600, max_containers=1, scaledown_window=5, **commun)
+def indexer(cles):
+    from serveur.index import indexer as derouler
+    from serveur.index import mesurer_raretes
+
+    stockage = ouvrir()
+    totaux = {cle: derouler(stockage, cle) for cle in cles}
+    mesurer_raretes(stockage)
+    return totaux
+
+
 @app.function(image=calcul, schedule=modal.Cron("5 * * * *"), **commun)
 def poursuivre_collecte():
     """Chaque heure, un passage par site : une coupure ne coûte jamais plus que le passage en cours."""
+    from serveur.index import en_retard
     from serveur.plateformes import actives
     from serveur.tri import SANS_FICHE
 
-    for cle in set(actives(ouvrir())[0]) - SANS_FICHE:
+    stockage = ouvrir()
+    cles = sorted(set(actives(stockage)[0]) - SANS_FICHE)
+    for cle in cles:
         lire_annonces.spawn(cle)
+    if en_retard(stockage, cles) >= RETARD:
+        indexer.spawn(cles)
 
 
 @app.function(image=site, max_containers=1, scaledown_window=120, **commun)
