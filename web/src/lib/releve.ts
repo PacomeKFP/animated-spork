@@ -91,8 +91,8 @@ export function mesurerMots(textes: Text[], origine: DOMRect): Mot[] {
     pinceau.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const { fontBoundingBoxAscent } = pinceau.measureText("x");
     for (const { texte, cadre } of morceaux(noeud)) {
-      const haut = cadre.top - origine.top;
-      const place = { x: cadre.left - origine.left, y: haut + fontBoundingBoxAscent, l: cadre.width, haut, bas: haut + cadre.height };
+      const y = cadre.top - origine.top + fontBoundingBoxAscent;
+      const place = { x: cadre.left - origine.left, y, l: cadre.width, haut: y - 0.8 * lettres.taille, bas: y + 0.25 * lettres.taille };
       mots.push({ texte: casse(texte), ...place, ...lettres });
     }
   }

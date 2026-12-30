@@ -11,6 +11,7 @@ import { descendre, type Noeud, type Poses, simplifier } from "@/import/flux";
 import { cleDe } from "@/import/habiller";
 import { type Ligne, mediane } from "@/import/lignes";
 import { lirePoses } from "@/import/mesures";
+import type { Feuillet } from "@/import/pages";
 import { choisirPortrait, extraire } from "@/import/portrait";
 import { type Bords, type Releve, relever } from "@/import/rassembler";
 import { mesurer, rendre } from "@/import/rendu";
@@ -32,14 +33,21 @@ function approcher(lignes: Ligne[]) {
   return { gras: ecarts("gras"), italique: ecarts("italique") };
 }
 
-function dimensionner({ format: { largeur }, lignes, bords, zones: { colonne }, lieuEntete }: Releve): Gabarit {
+/** Dans chaque page, fin du texte et ligne d'écriture par laquelle commence la suivante. */
+const couper = (feuillets: Feuillet[]) =>
+  feuillets.slice(1).map(({ debut, decalage }, rang) => {
+    const { fin, decalage: precedent } = feuillets[rang];
+    return { bas: fin + 0.4 * (debut - fin) - precedent, haut: debut - decalage };
+  });
+
+function dimensionner({ format: { largeur, feuillets }, lignes, bords, zones: { colonne }, lieuEntete }: Releve): Gabarit {
   const large = colonne ? (colonne.cote === "gauche" ? colonne.limite : largeur - colonne.limite) : 0;
   const debut = (cote: boolean) => (colonne && (colonne.cote === "gauche") !== cote ? colonne.limite : 0);
   const encadrer = ({ gauche, droite }: Bords, x: number, l: number, pied: number): [number, number, number, number] => [0, x + l - droite, pied, gauche - x];
   const corps = encadrer(bords.corps, debut(false), largeur - large, PIED);
   const cote = colonne ? encadrer(bords.cote, debut(true), large, PIED) : corps;
   const entete = encadrer(bords[lieuEntete === "tete" ? "tete" : "corps"], 0, largeur, 0);
-  return { entete, corps, cote, colonne: large, ...approcher(lignes) };
+  return { entete, corps, cote, colonne: large, ...approcher(lignes), ...(feuillets.length > 1 && { coupes: couper(feuillets) }) };
 }
 
 function choisirStyle(releve: Releve, { cibles }: Carnet): Style {
@@ -62,7 +70,7 @@ function choisirStyle(releve: Releve, { cibles }: Carnet): Style {
       police: corps.corps.police,
       titrage: rubrique?.police ?? corps.corps.police,
       gabarit: dimensionner(releve),
-      unePage: format.hauteur < 1.5 * format.page,
+      unePage: format.feuillets.length < 2,
     },
   };
 }
@@ -120,7 +128,8 @@ async function ajusterHauteurs({ releve, cv, suivis, flux, lire }: Atelier) {
     descendre(flux, poses);
     if (tour < 2) fermerEntete(releve, cv.style, poses);
   }
-  simplifier(flux, marges(suivis));
+  const reprises = releve.zones.colonne ? [] : releve.format.feuillets.slice(1).map(({ debut }) => debut);
+  simplifier(flux, marges(suivis), reprises);
   const poses = await lire();
   for (const suivi of suivis) if (suivi.cible.role === "dates") rehausser(suivi, poses);
 }
@@ -139,7 +148,7 @@ async function decorer(cv: CvDocument, { decor: { fonds, restes }, images }: Rel
 /** Reprend un CV en PDF : mêmes textes, mêmes places, et tout reste modifiable. */
 export async function importer(document: PDFDocumentProxy, ops: typeof import("pdfjs-dist").OPS) {
   const releve = await relever(document, ops, mesurer);
-  await preciser(document, releve.lignes, releve.format.page);
+  await preciser(document, releve.lignes, releve.format.feuillets);
   const carnet: Carnet = { releve, cibles: [] };
   const pris = new Set(["entete"]);
   const entete = ecrireEntete(carnet);

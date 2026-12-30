@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { Ligne } from "@/import/lignes";
 import type { Plage } from "@/import/matrices";
+import type { Feuillet } from "@/import/pages";
 import { LARGEUR_A4 } from "@/import/plume";
 import { dessinerPage } from "@/lib/lecteurPdf";
 
@@ -32,13 +33,15 @@ async function ouvrirEncre(document: PDFDocumentProxy, numero: number) {
 const lireZone = (y: number, taille: number, debut: number, fin: number) => ({ x: debut, y: y - taille * 1.05, l: fin - debut, h: taille * 1.4 });
 
 /** Relève la taille et la place exactes des puces et des icônes écrites avec une police de signes. */
-export async function preciser(document: PDFDocumentProxy, lignes: Ligne[], hauteur: number) {
+export async function preciser(document: PDFDocumentProxy, lignes: Ligne[], feuillets: Feuillet[]) {
   const aPreciser = lignes.filter(({ puce, morceaux: [premier] }) => (puce && !puce.exacte) || premier.icones);
-  for (const [rang, siennes] of Map.groupBy(aPreciser, ({ y }) => Math.floor(y / hauteur))) {
-    const mesurer = await ouvrirEncre(document, rang + 1);
+  for (const { numero, debut, fin, decalage } of feuillets) {
+    const siennes = aPreciser.filter(({ y }) => y >= debut && y <= fin);
+    if (!siennes.length) continue;
+    const mesurer = await ouvrirEncre(document, numero);
     const lire = (zone: Plage) => {
-      const cadre = mesurer({ ...zone, y: zone.y - rang * hauteur });
-      return cadre && { ...cadre, y: cadre.y + rang * hauteur };
+      const cadre = mesurer({ ...zone, y: zone.y - decalage });
+      return cadre && { ...cadre, y: cadre.y + decalage };
     };
     for (const ligne of siennes) preciserLigne(ligne, lire);
   }

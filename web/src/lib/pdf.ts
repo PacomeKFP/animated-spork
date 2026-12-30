@@ -14,6 +14,7 @@ import {
   releverMots,
   releverTraces,
 } from "@/lib/releve";
+import type { Coupe } from "@/lib/styles";
 
 type Bibliotheque = typeof import("pdf-lib");
 type Outils = { pdf: PDFDocument; outil: Bibliotheque; polices: Record<string, PDFFont> };
@@ -38,18 +39,25 @@ async function preparer(mots: Mot[]): Promise<Outils> {
   return { pdf, outil, polices: Object.fromEntries(await Promise.all([...new Set(mots.map(nommer))].map(charger))) };
 }
 
-/** Un CV importé garde ses pages telles quelles ; ailleurs, une marge sépare le haut et le bas de chaque page. */
-function decouper(mots: Mot[], total: number, exact: boolean) {
+/** Fin d'une page : la ligne qui la dépasse passe entière sur la suivante. */
+function finir(mots: Mot[], debut: number, limite: number) {
+  let fin = limite;
+  const traverse = ({ haut, bas }: Mot) => haut < fin && bas > fin;
+  for (let ligne = mots.find(traverse); ligne; ligne = mots.find(traverse)) fin = ligne.haut;
+  return fin > debut ? fin : limite;
+}
+
+/** Un CV importé de plusieurs pages reprend leurs marges ; ailleurs, la même marge sépare le haut et le bas de chaque page. */
+function decouper(mots: Mot[], total: number, coupes: Coupe[]) {
   const tranches: Tranche[] = [];
   let [debut, marge] = [0, 0];
   while (!tranches.length || mots.some(({ haut }) => haut >= debut - 1)) {
-    const limite = debut + HAUTEUR - marge - (!exact && total - debut > HAUTEUR - marge + 1 ? MARGE / 2 : 0);
-    let fin = Math.min(limite, total);
-    for (let coupe = mots.find(({ haut, bas }) => haut < fin && bas > fin); coupe; coupe = mots.find(({ haut, bas }) => haut < fin && bas > fin))
-      fin = coupe.haut;
-    if (fin <= debut) fin = limite;
-    tranches.push({ debut, fin, marge, derniere: !mots.some(({ haut }) => haut >= fin - 1) });
-    marge = exact && fin === limite ? 0 : MARGE;
+    const coupe = coupes[tranches.length];
+    const pied = total - debut > HAUTEUR - marge + 1 ? HAUTEUR - MARGE / 2 : HAUTEUR;
+    const fin = finir(mots, debut, Math.min(debut - marge + (coupe ? coupe.bas / ECHELLE : pied), total));
+    const suite = mots.filter(({ haut }) => haut >= fin - 1).map(({ y }) => y);
+    tranches.push({ debut, fin, marge, derniere: !suite.length });
+    marge = coupe && suite.length ? coupe.haut / ECHELLE - Math.min(...suite) + fin : MARGE;
     debut = fin;
   }
   return tranches;
@@ -152,7 +160,7 @@ async function dessiner(feuille: HTMLElement) {
   const total = feuille.getBoundingClientRect().height;
   const contenu = relever(feuille);
   const outils = await preparer(contenu.mots);
-  for (const tranche of decouper(contenu.mots, total, feuille.dataset.mesure === "points")) remplir(outils, tranche, total, contenu);
+  for (const tranche of decouper(contenu.mots, total, JSON.parse(feuille.dataset.coupes ?? "[]"))) remplir(outils, tranche, total, contenu);
   for (const image of releverImages(feuille)) await poserImage(outils.pdf.getPage(0), outils, image);
   return outils.pdf;
 }

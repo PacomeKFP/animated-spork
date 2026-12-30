@@ -13,7 +13,7 @@
 .cadre[data-pages]:not([data-pages="1"])::after {
   position: absolute;
   inset-inline: 0;
-  top: calc(100cqw * 297 / 210);
+  top: calc(100cqw * var(--coupe, 297 / 210));
   border-top: 2px dashed #c2654f;
   content: "";
 }

@@ -7,7 +7,7 @@ import { useAjustement } from "@/lib/ajustement";
 import type { CvDocument, Section } from "@/lib/cv";
 import { type Groupe, grouper } from "@/lib/groupes";
 import { Mise } from "@/lib/mise";
-import { attributs, type Style, variables } from "@/lib/styles";
+import { attributs, type Style, situerCoupe, variables } from "@/lib/styles";
 import { completer } from "@/lib/themes";
 
 type Portee = { dans: string; children?: ReactNode; sections: Section[] };
@@ -73,7 +73,7 @@ function Feuille({ cv: document, figee, ref }: Props) {
   const { feuille, pages } = useAjustement(cv, figee);
   useImperativeHandle(ref, () => feuille.current as HTMLElement);
   return (
-    <div className="cadre" data-pages={pages}>
+    <div className="cadre" data-pages={pages} style={situerCoupe(style)}>
       <article ref={feuille} className="feuille" {...attributs(style)} style={variables(style)} lang="fr" aria-label="CV">
         <Contenu cv={cv} />
       </article>

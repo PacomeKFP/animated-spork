@@ -1,4 +1,4 @@
-import type { Portrait } from "@/import/rassembler";
+import type { Portrait } from "@/import/pages";
 
 type Image = { width: number; height: number; bitmap?: ImageBitmap; data?: Uint8ClampedArray };
 const COTE = 480;

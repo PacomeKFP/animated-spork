@@ -1,4 +1,4 @@
-import { Document, type ISectionOptions, Packer, type Paragraph, type Table } from "docx";
+import { Document, Header, type ISectionOptions, LineRuleType, Packer, Paragraph, type Table } from "docx";
 import type { CvDocument, Section } from "@/lib/cv";
 import { type Groupe, grouper, rangees } from "@/lib/groupes";
 import { brut } from "@/lib/riche";
@@ -102,6 +102,11 @@ function enFile(sections: Section[]) {
   return [...visibles.filter((section) => !enBas.includes(section)), ...serrees];
 }
 
+/** Hauteur d'une ligne de texte, en points. */
+const LIGNE = 9;
+const descendre = (hauteur: number) =>
+  new Paragraph({ children: [], spacing: { before: 0, after: 0, line: Math.round(hauteur * VINGTIEMES), lineRule: LineRuleType.EXACT } });
+
 const SANS_MARGE = { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 };
 
 /** Sans fond de couleur, le CV devient un document ordinaire avec ses marges, plus simple à reprendre dans Word. */
@@ -111,9 +116,11 @@ function mettreEnPage(cv: CvDocument, style: StyleWord): ISectionOptions {
   if (colonnes || fondEntete(cv, style)) return { properties: { page: { size, margin: SANS_MARGE } }, children: composer(cv, style) };
   const { haut, gauche, droite } = marges(style, "corps", MARGE * 0.7);
   const encre = { utile: PAGE.largeur - gauche - droite };
-  const margin = { ...SANS_MARGE, top: haut, bottom: MARGE * 0.7, left: gauche, right: droite };
+  const coupe = style.gabarit?.coupes?.[0];
+  const bottom = coupe ? PAGE.hauteur - Math.round(coupe.bas * VINGTIEMES) : MARGE * 0.7;
   return {
-    properties: { page: { size, margin } },
+    properties: { page: { size, margin: { ...SANS_MARGE, top: haut, bottom, left: gauche, right: droite } }, titlePage: Boolean(coupe) },
+    headers: coupe && { first: new Header({ children: [vide()] }), default: new Header({ children: [descendre(coupe.haut - LIGNE)] }) },
     children: [...photoPosee(cv, style, 0, PAGE.largeur), ...enTete(cv, style, encre), ...enRangees(style)(enFile(cv.sections), encre), vide()],
   };
 }

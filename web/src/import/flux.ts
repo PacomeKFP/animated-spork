@@ -46,12 +46,19 @@ export function descendre(noeuds: Noeud[], poses: Poses, depart = 0): number {
   return noeuds.reduce((decale, noeud) => ("piles" in noeud ? cotoyer(noeud, poses, decale) : caler(noeud, poses, decale)), depart);
 }
 
-/** Ramène chaque marge à celle de son rôle quand la différence ne se voit pas, sans laisser l'erreur s'accumuler. */
-export function simplifier(noeuds: Noeud[], commune: (cible: Cible) => number, depart = 0): number {
+/**
+ * Ramène chaque marge à celle de son rôle quand la différence ne se voit pas, sans laisser l'erreur s'accumuler.
+ * En haut d'une page, la marge d'origine ne se voyait pas : c'est au moins celle du rôle.
+ */
+export function simplifier(noeuds: Noeud[], commune: (cible: Cible) => number, reprises: number[], depart = 0): number {
   return noeuds.reduce((reste, noeud) => {
-    if ("piles" in noeud) return Math.max(...noeud.piles.map((pile) => simplifier(pile, commune, reste)));
+    if ("piles" in noeud) return Math.max(...noeud.piles.map((pile) => simplifier(pile, commune, reprises, reste)));
     const { cible, lettre } = noeud.suivi;
     const voulue = (lettre.avant ?? 0) + reste;
+    if (reprises.some((debut) => Math.abs(debut - noeud.y) < 1)) {
+      lettre.avant = Math.max(commune(cible), arrondir(voulue, 10));
+      return 0;
+    }
     lettre.avant = Math.abs(voulue - commune(cible)) < 0.4 ? commune(cible) : arrondir(voulue, 10);
     return voulue - lettre.avant;
   }, depart);

@@ -1,19 +1,16 @@
-import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { chercherColonnes, chercherMarge, croiser, separer } from "@/import/colonnes";
 import { type EnTete, lireEnTete } from "@/import/entete";
 import { chercherLieux, type Etape, lireEtapes } from "@/import/etapes";
 import { type Decor, trier } from "@/import/formes";
-import { type Ligne, type Morceau, releverLignes } from "@/import/lignes";
-import { appliquer, encadrer, type Matrice } from "@/import/matrices";
-import { LARGEUR_A4, type Vignette } from "@/import/plume";
-import { lireFontes, type Mesurer } from "@/import/polices";
+import type { Ligne, Morceau } from "@/import/lignes";
+import { lirePages, type Ops, type Portrait } from "@/import/pages";
+import type { Mesurer } from "@/import/polices";
 import { decouper, type Rubrique } from "@/import/rubriques";
-import type { Contexte, Lien } from "@/import/textes";
-import { lireTraces } from "@/import/traces";
+import type { Contexte } from "@/import/textes";
 import { type Format, repartir, type Zones } from "@/import/zones";
 
 export type Bords = { gauche: number; droite: number };
-export type Portrait = Vignette & { page: PDFPageProxy };
 export type Lieu = "corps" | "cote" | "suite";
 export type Chapitre = { titre?: Ligne[]; lieu: Lieu; etapes: Etape[]; debuts: number[] };
 /** Tout ce que le fichier contient, rangé mais pas encore écrit comme un CV de la plateforme. */
@@ -30,15 +27,6 @@ export type Releve = {
   decor: Decor;
   images: Portrait[];
 };
-
-async function lireLiens(page: PDFPageProxy): Promise<Lien[]> {
-  const { transform } = page.getViewport({ scale: LARGEUR_A4 / page.view[2] });
-  const annotations: { url?: string; unsafeUrl?: string; rect: number[] }[] = await page.getAnnotations();
-  return annotations.flatMap(({ url, unsafeUrl, rect: [x1, y1, x2, y2] }) => {
-    const adresse = url ?? unsafeUrl;
-    return adresse ? [{ ...encadrer([appliquer(transform as Matrice, x1, y1), appliquer(transform as Matrice, x2, y2)]), adresse }] : [];
-  });
-}
 
 /** Style de texte le plus présent, en nombre de lettres. */
 function habituel(lignes: Ligne[]): Morceau {
@@ -116,33 +104,6 @@ function lireChapitres(lieu: Lieu, { avant, rubriques }: Decoupes[Lieu], zone: Z
   const etapes = chapitres.flatMap((chapitre) => chapitre.etapes);
   if (etapes.length) chercherLieux(etapes, zone.corps);
   return chapitres;
-}
-
-type Ops = typeof import("pdfjs-dist").OPS;
-const PAGES = 3;
-const descendre = <T extends { y: number }>(elements: T[], decalage: number) => elements.map((element) => ({ ...element, y: element.y + decalage }));
-
-/** Lit une page et la pose sous les précédentes. */
-async function lirePage(document: PDFDocumentProxy, rang: number, ops: Ops, mesurer?: Mesurer) {
-  const page = await document.getPage(rang + 1);
-  const hauteur = (page.view[3] * LARGEUR_A4) / page.view[2];
-  const { signes, formes, images } = await lireTraces(page, ops, rang * hauteur);
-  const lignes = releverLignes(signes, await lireFontes(page, signes, mesurer));
-  return { page, hauteur, formes, images: images.map((image) => ({ ...image, page })), lignes, liens: descendre(await lireLiens(page), rang * hauteur) };
-}
-
-async function lirePages(document: PDFDocumentProxy, ops: Ops, mesurer?: Mesurer) {
-  const lues = await Promise.all(Array.from({ length: Math.min(PAGES, document.numPages) }, (_, rang) => lirePage(document, rang, ops, mesurer)));
-  const pages = lues.filter(({ lignes }) => lignes.length);
-  const { info } = (await document.getMetadata()) as { info: { Producer?: string } };
-  const [{ hauteur }] = pages;
-  return {
-    format: { largeur: LARGEUR_A4, page: hauteur, hauteur: hauteur * pages.length },
-    lignes: pages.flatMap(({ lignes }) => lignes),
-    formes: pages.flatMap(({ formes }) => formes),
-    images: pages.flatMap(({ images }) => images),
-    contexte: { liens: pages.flatMap(({ liens }) => liens), cesures: /tex/i.test(info.Producer ?? "") },
-  };
 }
 
 /** Relève un CV en PDF : textes, structure et formes. */

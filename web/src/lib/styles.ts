@@ -70,8 +70,11 @@ export const MESURES = {
 export type Mesure = keyof typeof MESURES;
 export type Couleurs = { teinte: string; accent: string; papier: string };
 type Bords = [haut: number, droite: number, bas: number, gauche: number];
+/** Passage d'une page à l'autre, en points : bas du texte sur l'une, ligne d'écriture par laquelle commence l'autre. */
+export type Coupe = { bas: number; haut: number };
+type Largeurs = { entete: Bords; corps: Bords; cote: Bords; colonne: number };
 /** Mise en page relevée en points sur un CV importé, à la place des proportions du thème. */
-export type Gabarit = { entete: Bords; corps: Bords; cote: Bords; colonne: number; gras?: number; italique?: number; traces?: Trace[] };
+export type Gabarit = Largeurs & { gras?: number; italique?: number; traces?: Trace[]; coupes?: Coupe[] };
 export type Style = Record<Axe, string> &
   Record<Mesure, number> &
   Couleurs & {
@@ -144,6 +147,7 @@ export function luminosite(couleur: string) {
   return r * 0.299 + v * 0.587 + b * 0.114;
 }
 
+const LARGEUR_PAGE = 595.28;
 const encadrer = (bords: Bords) => bords.map((bord) => `calc(var(--pt) * ${bord})`).join(" ");
 const mesurer = ({ entete, corps, cote, colonne, gras = 0, italique = 0 }: Gabarit) => ({
   "--approche-gras": `${gras}em`,
@@ -170,8 +174,12 @@ export const variables = ({ teinte, accent, papier, police, titrage, taille, esp
     ...(gabarit && mesurer(gabarit)),
   }) as CSSProperties;
 
+/** Place de la première coupure de page, en largeurs de page. */
+export const situerCoupe = ({ gabarit }: Style) => (gabarit?.coupes && { "--coupe": gabarit.coupes[0].bas / LARGEUR_PAGE }) as CSSProperties | undefined;
+
 export const attributs = (style: Style) => ({
   ...Object.fromEntries((Object.keys(FORMES_DE_THEME) as Axe[]).map((axe) => [`data-${axe}`, style[axe]])),
   "data-capitales": style.capitales,
   "data-mesure": style.gabarit ? "points" : "theme",
+  "data-coupes": style.gabarit?.coupes && JSON.stringify(style.gabarit.coupes),
 });

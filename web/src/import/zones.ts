@@ -1,10 +1,11 @@
 import type { Ligne } from "@/import/lignes";
 import { contenu } from "@/import/lignes";
 import { estDate } from "@/import/motifs";
+import type { Feuillet } from "@/import/pages";
 import type { Forme } from "@/import/plume";
 
-/** « hauteur » compte toutes les pages, posées les unes sous les autres. */
-export type Format = { largeur: number; hauteur: number; page: number };
+/** « hauteur » compte toutes les pages, lues à la suite. */
+export type Format = { largeur: number; hauteur: number; page: number; feuillets: Feuillet[] };
 /** Colonne latérale : du haut jusqu'au bas indiqués, séparée du reste à l'abscisse « limite ». */
 export type Colonne = { cote: "gauche" | "droite"; limite: number; haut: number; bas: number; fond?: Forme };
 export type Zones = { colonne: Colonne | null; tete: Ligne[]; corps: Ligne[]; cote: Ligne[]; suite: Ligne[] };
