@@ -72,10 +72,14 @@ class Espace:
         ]
 
     def renoter(self):
-        """Les offres déjà trouvées passent sur l'échelle actuelle et gardent leurs textes."""
-        for court, analyse in self.analyser(self.contenu["offres"]).items():
-            if court in self.contenu["analyses"]:
-                self.contenu["analyses"][court]["notes"] = analyse["notes"]
+        """Toutes les offres passent sur la même échelle. Les raisons calculées suivent la note, les textes écrits restent."""
+        for court, neuve in self.analyser(self.contenu["offres"]).items():
+            connue = self.contenu["analyses"].get(court, {})
+            if "redige" in connue:
+                connue |= neuve | {"forces": neuve["forces"] + connue["forces"][1:]}
+            elif connue:
+                connue["notes"] = neuve["notes"]
+        self.enregistrer()
 
     def ajouter(self, offres):
         analyses = self.analyser(offres)

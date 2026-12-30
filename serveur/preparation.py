@@ -10,7 +10,7 @@ from serveur.ecriture import ecrire_premiers
 from serveur.espace import Espace
 from serveur.fiches import interroger, lire_annonces, presenter
 from serveur.plateformes import actives
-from serveur.recherche import fouiller
+from serveur.recherche import fouiller, retrouver
 from serveur.sens import moyenne
 from serveur.suivi import securiser
 from serveur.textes import contient
@@ -57,6 +57,12 @@ class Preparation(Espace):
         classees = classer(proches + directes.result(), recherche, self.vises(), self.contenu["offres"])
         self.lire_offres(lire_annonces(panacher(classees, maximum - len(completes))), maximum, etape)
 
+    def renoter(self):
+        """Les phrases des offres connues sont presque toutes dans l'index : seules les autres restent à calculer."""
+        urls = {offre["url"] for offre in self.contenu["offres"] if offre["id"] not in self.prets}
+        self.prets |= retrouver(self.stockage.racine, self.catalogues, self.contenu["recherche"]["contrats"], urls)
+        super().renoter()
+
     def lire_offres(self, offres, total, etape):
         for lot in batched(offres, LOT):
             self.montrer(self.retenir(lot), total, etape)
@@ -74,11 +80,12 @@ class Preparation(Espace):
                 self.ajouter([annonce(**collee)])
             else:
                 self.retirer_closes()
-                self.renoter()
                 self.chercher(self.maximum if entiere else self.maximum // 2)
             self.structurer(promesse)
-        if not entiere and not collee:
-            self.chercher(self.maximum - self.maximum // 2, "metiers")
+        if not collee:
+            self.renoter()
+            if not entiere:
+                self.chercher(self.maximum - self.maximum // 2, "metiers")
         personnes.confirmer(self.stockage, self.cle)
         ecrire_premiers(self)
         self.enregistrer()

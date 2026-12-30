@@ -14,7 +14,7 @@ from serveur.stockage import Stockage
 ADMIN = {"Authorization": "Bearer cle-admin"}
 ACCES = {"identifiant": "id", "secret": "tres-secret"}
 COLLEE = {nom: OFFRE[nom] for nom in ("titre", "entreprise", "lieu", "description")} | {"contrat": "Stage", "url": "https://exemple.fr/2"}
-
+CALCULES = ["notes", "verdict", "vigilance", "presents", "absents"]
 CLOTURES = [(0, "Stage audit", "2020-01-31"), (1, "Stage contrôle", "2020-01-31"), (2, "Stage risques", "2999-12-31")]
 
 
@@ -317,3 +317,27 @@ def test_une_offre_close_s_en_va_sauf_si_la_personne_la_suit(site):
     espace.retirer_closes()
     assert [offre["id"] for offre in espace.contenu["offres"]] == ["offre-1", "offre-2"]
     assert not espace.convient(offres[0]) and espace.convient(offres[2])
+
+
+def test_un_nouveau_cv_juge_toutes_les_offres_de_la_meme_facon(site):
+    personne, stockage = ajouter(site), site.app.state.stockage
+    neuf = CV.replace("Excel", "Power BI").replace("audit", "contrôle")
+    assert site.post("/api/moi/depart", files={"fichier": ("neuf.txt", neuf.encode())}, headers=entrer(personne)).status_code == 200
+    espace = Espace(stockage, personne["cle"], None, 0)
+    calculees = espace.analyser(espace.contenu["offres"])
+    for court, analyse in espace.contenu["analyses"].items():
+        assert {champ: analyse[champ] for champ in CALCULES} == {champ: calculees[court][champ] for champ in CALCULES}
+        assert analyse["forces"][0] == calculees[court]["forces"][0]
+
+
+def test_les_phrases_d_une_offre_connue_viennent_de_l_index(tmp_path, monkeypatch):
+    monkeypatch.setattr(collecte, "INTERVALLE", 0)
+    monkeypatch.setattr(collecte, "completer", completer)
+    for module in (sens, notation):
+        monkeypatch.setattr(module, "encoder", encoder)
+    collecte.collecter(Stockage(tmp_path), "stagefr", [fiche(1), fiche(2)], 60)
+    index.indexer(Stockage(tmp_path), "stagefr")
+    (offre,) = index.ouvrir_annonces(tmp_path, "stagefr", ["https://exemple.fr/2"])
+    prets = recherche.retrouver(tmp_path, ["stagefr"], ["stage"], {offre["url"]})
+    assert list(prets) == [offre["id"]]
+    assert np.allclose(prets[offre["id"]], notation.vectoriser([offre])[0], atol=0.01)
