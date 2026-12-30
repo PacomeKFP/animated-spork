@@ -3,7 +3,7 @@ import Copier from "@/components/Copier";
 import Onglets from "@/components/ui/onglets";
 import { commande } from "@/lib/agent";
 
-const APPLIS = { claude: "Claude", code: "Claude Code" };
+const APPLIS = { claude: "Claude", code: "Claude Code", autre: "Autre agent" };
 const DEMANDE = "Regarde mes offres dans Candidatures et prépare les trois plus proches de mon parcours.";
 
 function Valeur({ nom, valeur }: { nom: string; valeur: string }) {
@@ -61,16 +61,33 @@ const DansClaudeCode = ({ adresse, cle }: { adresse: string; cle: string }) => (
   </Etapes>
 );
 
+const DansUnAutre = ({ adresse, cle }: { adresse: string; cle: string }) => (
+  <Etapes>
+    <li className="space-y-2">
+      <p>Donne l'une de ces deux adresses à ton agent.</p>
+      <Valeur nom="MCP" valeur={adresse} />
+      <Valeur nom="API" valeur={adresse.replace(/mcp$/, "outils")} />
+    </li>
+    <li className="space-y-2">
+      <p>Chaque demande porte cet en-tête.</p>
+      <Valeur nom="En-tête" valeur={`Authorization: Bearer ${cle}`} />
+    </li>
+  </Etapes>
+);
+
+const GUIDES = { claude: DansClaude, code: DansClaudeCode, autre: DansUnAutre };
+
 /** La clé n'est montrée qu'ici, juste après sa création. */
 export default function Installer(acces: { adresse: string; cle: string }) {
   const [appli, choisir] = useState("claude");
+  const Guide = GUIDES[appli as keyof typeof GUIDES];
   return (
     <div className="space-y-4">
       <p className="rounded-2xl bg-argile-pale px-4 py-3 text-[0.9375rem] text-argile-encre">
         Cette clé s'affiche une seule fois. Elle ouvre ton espace : garde-la pour toi.
       </p>
       <Onglets nom="Application" valeur={appli} options={APPLIS} choisir={choisir} />
-      {appli === "claude" ? <DansClaude {...acces} /> : <DansClaudeCode {...acces} />}
+      <Guide {...acces} />
     </div>
   );
 }
