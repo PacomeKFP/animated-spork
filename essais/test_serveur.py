@@ -8,11 +8,14 @@ import pytest
 
 from essais.conftest import CV, OFFRE, encoder
 from serveur import apports, collecte, criteres, index, notation, notes, priorites, recherche, rythme, sens, tri
+from serveur.espace import Espace
 from serveur.stockage import Stockage
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
 ACCES = {"identifiant": "id", "secret": "tres-secret"}
 COLLEE = {nom: OFFRE[nom] for nom in ("titre", "entreprise", "lieu", "description")} | {"contrat": "Stage", "url": "https://exemple.fr/2"}
+
+CLOTURES = [(0, "Stage audit", "2020-01-31"), (1, "Stage contrôle", "2020-01-31"), (2, "Stage risques", "2999-12-31")]
 
 
 def ajouter(site, nom="awa.txt"):
@@ -299,3 +302,18 @@ def test_actualiser_renote_les_offres_et_garde_leurs_textes(site):
     site.post(f"/api/admin/personnes/{personne['cle']}/actualiser", headers=ADMIN)
     apres = stockage.lire("personnes", personne["cle"], "contenu")["analyses"][court]
     assert (apres["notes"], apres["profil"]) == (avant["notes"], avant["profil"])
+
+
+def test_une_offre_close_s_en_va_sauf_si_la_personne_la_suit(site):
+    personne, stockage = ajouter(site), site.app.state.stockage
+    contenu = stockage.lire("personnes", personne["cle"], "contenu")
+    offres = [
+        contenu["offres"][0] | {"id": f"offre-{rang}", "url": f"https://exemple.fr/{rang}", "titre": titre, "expire": fin} for rang, titre, fin in CLOTURES
+    ]
+    analyses = {offre["id"][:8]: contenu["analyses"][contenu["offres"][0]["id"][:8]] for offre in offres}
+    stockage.ecrire("personnes", personne["cle"], "contenu", valeur=contenu | {"offres": offres, "analyses": analyses})
+    notes.poser_note(stockage, personne["cle"], "suivi", {"offre-1": "postule"})
+    espace = Espace(stockage, personne["cle"], None, 0)
+    espace.retirer_closes()
+    assert [offre["id"] for offre in espace.contenu["offres"]] == ["offre-1", "offre-2"]
+    assert not espace.convient(offres[0]) and espace.convient(offres[2])

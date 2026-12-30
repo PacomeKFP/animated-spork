@@ -73,6 +73,7 @@ class Preparation(Espace):
             if collee:
                 self.ajouter([annonce(**collee)])
             else:
+                self.retirer_closes()
                 self.renoter()
                 self.chercher(self.maximum if entiere else self.maximum // 2)
             self.structurer(promesse)

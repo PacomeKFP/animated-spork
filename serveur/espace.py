@@ -1,12 +1,13 @@
 """Espace d'une personne pendant sa préparation : son contenu et la notation de ses offres."""
 
-from serveur.annonces import contrat_de, nommer_contrat
+from serveur.annonces import contrat_de, est_close, nommer_contrat
 from serveur.apports import enrichir
 from serveur.assortiment import assortir
 from serveur.dossier import completer_profils, constituer, reorienter
 from serveur.fiches import APERCU
 from serveur.lecture import lire
 from serveur.notation import noter_toutes
+from serveur.notes import lire_note
 from serveur.principal import lire_principal
 from serveur.suivi import suivre
 from serveur.taches import fusionner
@@ -46,7 +47,7 @@ class Espace:
 
     def convient(self, offre):
         lisible = offre.get("apercu") or len(offre["description"]) > 200
-        return lisible and contrat_de(offre) in self.contenu["recherche"]["contrats"]
+        return lisible and not est_close(offre) and contrat_de(offre) in self.contenu["recherche"]["contrats"]
 
     def retenir(self, offres):
         gardees = [offre for offre in offres if self.convient(offre)]
@@ -61,6 +62,14 @@ class Espace:
                 missions, notions, *reste = analyse["notes"]
                 analyse |= {"vigilance": [INTITULE_SEUL], "notes": [round(PRUDENCE * missions, 1), round(PRUDENCE * notions, 1), *reste]}
         return analyses
+
+    def retirer_closes(self):
+        """Les offres closes s'en vont, sauf celles que la personne suit ou dont elle a retouché le CV."""
+        suivies = lire_note(self.stockage, self.cle, "suivi") or {}
+        retouches = self.stockage.lister("personnes", self.cle, "notes")
+        self.contenu["offres"] = [
+            offre for offre in self.contenu["offres"] if not est_close(offre) or offre["id"] in suivies or f"cv-{offre['id']}" in retouches
+        ]
 
     def renoter(self):
         """Les offres déjà trouvées passent sur l'échelle actuelle et gardent leurs textes."""

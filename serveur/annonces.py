@@ -5,6 +5,7 @@ import json
 import re
 import threading
 import time
+from datetime import date
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -52,6 +53,11 @@ def obtenir(url, corps=None, **options):
     reponse = httpx.request("POST" if corps else "GET", url, json=corps, headers=entetes, timeout=25, follow_redirects=True, **options)
     reponse.raise_for_status()
     return reponse
+
+
+def est_close(offre):
+    """La date de clôture est passée : le site garde souvent la page, sans permettre de postuler."""
+    return bool(offre.get("expire")) and offre["expire"] < date.today().isoformat()
 
 
 def contrat_de(offre):
