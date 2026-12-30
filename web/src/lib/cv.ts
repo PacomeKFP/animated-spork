@@ -45,4 +45,10 @@ export function creerSection(id: string, titre: string, forme: Forme, place: Pla
   return { id, titre, forme, place, visible: true, elements: elements.map((element, rang) => ({ ...VIERGE, id: `${id}-${rang}`, ...element })) };
 }
 
+/** Tous les textes du CV, liens compris. */
+export const listerTextes = ({ entete, sections }: CvDocument) => [
+  ...entete.coordonnees,
+  ...sections.flatMap(({ elements }) => elements.flatMap(({ titre, lieu, dates, lignes }) => [titre, lieu, dates, ...lignes])),
+];
+
 export const nommerFichier = (nom: string, entreprise: string) => `CV_${nom}_${entreprise}`.replace(/[^\p{L}\p{N}]+/gu, "_");

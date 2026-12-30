@@ -30,7 +30,7 @@ class Preparation(Espace):
             self.catalogue = list(catalogue.lire(self.stockage.racine / "catalogue", self.catalogues))
             if self.reoriente:
                 mots = deviner_mots(self.lu["notions"], self.fiche["objectif"], [ligne["titre"] for ligne in self.catalogue]) if self.catalogue else []
-                deja = {nom: valeur for nom, valeur in (self.contenu or {}).items() if nom in ("nom", "cv", "offres", "analyses", "contacts")}
+                deja = {nom: valeur for nom, valeur in (self.contenu or {}).items() if nom in ("nom", "cv", "offres", "analyses")}
                 self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10]) | deja
 
     def fouiller(self, maximum):

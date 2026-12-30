@@ -26,7 +26,8 @@ AVEC_CLE = {
     "adzuna": ("Adzuna", "developer.adzuna.com", connecteurs.adzuna),
     "jooble": ("Jooble", "jooble.org/api/about", connecteurs.jooble),
 }
-NOMS = {cle: valeurs[0].split(",")[0] for cle, valeurs in (CATALOGUES | RECHERCHES | AVEC_CLE).items()}
+SERVICES = {"exa": ("Exa, recherche de contacts", "dashboard.exa.ai/mcp-key")}
+NOMS = {cle: valeurs[0].split(",")[0] for cle, valeurs in (CATALOGUES | RECHERCHES | AVEC_CLE | SERVICES).items()}
 FERMEES = ["HelloWork", "APEC", "Indeed", "LinkedIn", "JobTeaser", "Cadremploi", "Monster", "ChooseYourBoss", "Kapstages", "VIE Business France"]
 VIDE = {"active": True, "identifiant": "", "secret": ""}
 
@@ -35,9 +36,13 @@ def reglage(stockage, cle):
     return VIDE | stockage.lire("plateformes", defaut={}).get(cle, {})
 
 
+def ouvrir_cle(stockage, cle):
+    return dechiffrer(reglage(stockage, cle)["secret"])
+
+
 def montrer(stockage):
     volumes = stockage.lire("volumes", defaut={})
-    genres = {"catalogue": CATALOGUES, "recherche": RECHERCHES, "cle": AVEC_CLE}
+    genres = {"catalogue": CATALOGUES, "recherche": RECHERCHES, "cle": AVEC_CLE | SERVICES}
 
     def decrire(cle, genre, nom, site):
         choix = reglage(stockage, cle)

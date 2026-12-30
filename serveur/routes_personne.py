@@ -12,7 +12,6 @@ from serveur.consignes import THEME
 from serveur.demandes import Fait, Image, Note, Recit
 from serveur.depot import CvDepose
 from serveur.moteur import decrire_image
-from serveur.taches import commencer
 
 SON_MAXIMUM = 6_000_000
 routes = APIRouter(prefix="/api")
@@ -86,15 +85,6 @@ def dicter(son: UploadFile, requete: Request):
     if len(octets) > SON_MAXIMUM:
         raise HTTPException(413, "Enregistrement trop long.")
     return requete.app.state.transcrire(octets)
-
-
-@routes.post("/moi/offres/{identifiant}/texte")
-def rediger(identifiant: str, cle: Moi, stockage: Donnees, requete: Request):
-    contenu = stockage.lire("personnes", cle, "contenu", defaut={"offres": []})
-    if not any(offre["id"] == identifiant for offre in contenu["offres"]):
-        raise HTTPException(404, "Offre introuvable.")
-    if commencer(stockage, cle, identifiant[:8]):
-        requete.app.state.rediger(cle, identifiant)
 
 
 @routes.post("/themes/image", dependencies=[Autorise])

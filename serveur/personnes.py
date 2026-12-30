@@ -3,7 +3,7 @@
 import secrets
 import time
 
-from serveur import recits
+from serveur import contacts, recits
 from serveur.coffre import nouveau_jeton
 from serveur.notes import lister_notes
 from serveur.principal import installer, proposer
@@ -110,6 +110,7 @@ def espace(stockage, cle):
     return pouls(stockage, cle) | {
         "cle": cle,
         "contenu": contenu,
+        "contacts": contacts.montrer(stockage, cle, contenu) if contenu else {},
         "notes": lister_notes(stockage, cle),
         "themes": stockage.lire("themes", defaut=[]),
         "principal": proposer(stockage, cle, contenu),

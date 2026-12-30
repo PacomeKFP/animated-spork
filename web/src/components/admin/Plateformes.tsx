@@ -12,8 +12,13 @@ type Commun = { recharger: () => Promise<void> };
 const GROUPES = [
   { genre: "catalogue", titre: "Catalogues complets", detail: "Leurs offres sont relevées chaque nuit" },
   { genre: "recherche", titre: "Recherches en direct", detail: "Consultées à chaque recherche" },
-  { genre: "cle", titre: "Accès gratuit sur inscription", detail: "S'ouvrent avec une clé gratuite, à demander sur leur site" },
+  {
+    genre: "cle",
+    titre: "Accès gratuit sur inscription",
+    detail: "S'ouvrent avec une clé gratuite, à demander sur leur site. Exa cherche déjà sans clé, plus lentement.",
+  },
 ];
+const SANS_IDENTIFIANT = ["jooble", "exa"];
 const nombre = (valeur: number) => valeur.toLocaleString("fr-FR");
 
 function Acces({ plateforme, recharger }: Commun & { plateforme: Plateforme }) {
@@ -27,7 +32,9 @@ function Acces({ plateforme, recharger }: Commun & { plateforme: Plateforme }) {
     });
   return (
     <div className="grid gap-4 pt-4 sm:grid-cols-2">
-      {plateforme.cle !== "jooble" && <Champ nom="Identifiant" valeur={acces.identifiant} changer={(identifiant) => setAcces({ ...acces, identifiant })} />}
+      {!SANS_IDENTIFIANT.includes(plateforme.cle) && (
+        <Champ nom="Identifiant" valeur={acces.identifiant} changer={(identifiant) => setAcces({ ...acces, identifiant })} />
+      )}
       <Champ
         nom="Clé secrète"
         type="password"

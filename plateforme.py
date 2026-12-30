@@ -70,6 +70,14 @@ def preparer(cle, annonce=None):
 
     stockage = ouvrir()
     derouler(stockage, cle, moteur(stockage), lire_ia(stockage)["maximum"], annonce)
+    reperer.spawn(cle)
+
+
+@app.function(image=ajouter_serveur(base), cpu=0.125, memory=256, timeout=900, max_containers=2, scaledown_window=5, **commun)
+def reperer(cle):
+    from serveur.contacts import reperer_meilleures
+
+    reperer_meilleures(ouvrir(), cle)
 
 
 @app.function(image=calcul, timeout=600, max_containers=3, scaledown_window=10, **commun)

@@ -10,6 +10,15 @@ from serveur.textes import simplifier
 
 REPERES = Path(__file__).parent / "reperes"
 PARASITES = re.compile(r"\b(cedex|france|\d+(e|er|ème)|arrondissement)\b", re.I)
+SURNOMS = {
+    "la defense": "courbevoie",
+    "paris la defense": "courbevoie",
+    "sophia antipolis": "valbonne",
+    "marne la vallee": "noisiel",
+    "saint quentin en yvelines": "montigny le bretonneux",
+    "cergy pontoise": "cergy",
+    "roissy": "roissy en france",
+}
 REGIONS = {"ile de france", "bretagne", "normandie", "occitanie", "hauts de france", "grand est", "corse", "centre"}
 
 
@@ -33,7 +42,8 @@ def departement_nuts(code):
 
 
 def chercher(nom, departement=""):
-    candidates = reperes()[0].get(re.sub(r"\bst ", "saint ", simplifier(nom)), [])
+    simple = re.sub(r"\bst ", "saint ", simplifier(nom))
+    candidates = reperes()[0].get(SURNOMS.get(simple, simple), [])
     return next((commune for commune in candidates if commune["departement"] == departement), candidates[0] if candidates else None)
 
 

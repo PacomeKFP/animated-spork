@@ -12,6 +12,7 @@ import httpx
 from serveur.lieux import situer
 from serveur.textes import contient, depuis_html
 
+ANONYME = "Entreprise non précisée"
 IDENTITE = {"User-Agent": "candidatures/1.0", "Accept-Language": "fr"}
 PAUSES = {"jobs-stages.letudiant.fr": 2, "jobs.makesense.org": 1}
 VIDE = dict.fromkeys(["contrat", "pays", "debut", "salaire", "teletravail", "expire", "publiee", "source"]) | {"simplifiee": False, "description": ""}
@@ -29,7 +30,7 @@ def annonce(url, titre, entreprise, lieu, **reste):
     lieu = " ".join((lieu or "").split()).replace(" ,", ",")
     commune = situer(lieu)
     identifiant = hashlib.sha256(url.encode()).hexdigest()[:20]
-    fixe = {"id": identifiant, "url": url, "titre": titre.strip(), "entreprise": entreprise or "Entreprise non précisée", "lieu": lieu}
+    fixe = {"id": identifiant, "url": url, "titre": titre.strip(), "entreprise": entreprise or ANONYME, "lieu": lieu}
     pays = None if commune or not lieu or PROCHE.search(lieu) else "Étranger"
     return VIDE | fixe | {"departement": commune["departement"] if commune else "", "pays": pays} | reste
 

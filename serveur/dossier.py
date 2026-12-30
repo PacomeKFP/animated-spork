@@ -24,7 +24,7 @@ def contrats_vises(texte, objectif):
 
 def ebaucher(fiche, lu, texte, mots):
     recherche = {"contrats": contrats_vises(texte, fiche["objectif"]), "mots": mots, "exclus": []}
-    communs = {"quete": fiche["objectif"][:70], "recherche": recherche, "cv": None, "offres": [], "analyses": {}, "contacts": {}}
+    communs = {"quete": fiche["objectif"][:70], "recherche": recherche, "cv": None, "offres": [], "analyses": {}}
     return {"nom": fiche["nom"], "accord": fiche["accord"], "identite": lu["identite"]} | communs
 
 

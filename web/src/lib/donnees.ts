@@ -40,8 +40,21 @@ type Analyse = {
   ordre?: Record<string, number[]>;
 };
 
-export type Contact = { nom: string; role: string; type: "recrutement" | "equipe" | "stage"; lien: string };
-export type Offre = Annonce & Analyse & { tache?: Tache; score: number; joursRestants: number; contacts: Contact[] };
+export type Contact = {
+  id: string;
+  nom: string;
+  role: string;
+  genre: "annonce" | "publication" | "recrutement" | "equipe";
+  /** Ce qui relie la personne à l'offre. */
+  preuve: string;
+  lien: string;
+  publication?: string;
+  courriel?: string;
+  /** Adresse déduite du domaine de l'entreprise, à vérifier. */
+  suppose?: boolean;
+};
+export type Contacts = { date: number; liste: Contact[] };
+export type Offre = Annonce & Analyse & { tache?: Tache; score: number; joursRestants: number; contacts: Contacts };
 export type Fait = { theme: string; nom: string; valeur: string };
 export type Recit = { id: string; texte: string; origine: "ecrit" | "dicte" | "agent"; date: number; etape: "lecture" | "pret" | "echec"; faits: Fait[] };
 export type Profil = {
@@ -63,7 +76,6 @@ export type Contenu = {
   cv: { familles: Record<string, { nom: string }> } | null;
   offres: Annonce[];
   analyses: Record<string, Analyse>;
-  contacts: Record<string, Contact[]>;
 };
 
 export const CRITERES = [
@@ -95,7 +107,7 @@ function joursAvant(date: string) {
   return Math.round((new Date(annee, mois - 1, jour).getTime() - aujourdhui.getTime()) / JOUR);
 }
 
-function completer(annonce: Annonce, analyse: Analyse, contacts: Record<string, Contact[]>, tache?: Tache): Offre {
+function completer(annonce: Annonce, analyse: Analyse, contacts: Contacts = { date: 0, liste: [] }, tache?: Tache): Offre {
   return {
     ...annonce,
     ...analyse,
@@ -104,7 +116,7 @@ function completer(annonce: Annonce, analyse: Analyse, contacts: Record<string, 
     entreprise: nommer(annonce.entreprise),
     score: noter(analyse.notes),
     joursRestants: annonce.expire ? joursAvant(annonce.expire) : Number.POSITIVE_INFINITY,
-    contacts: contacts[annonce.entreprise] ?? [],
+    contacts,
   };
 }
 
@@ -116,6 +128,7 @@ export type Espace = {
   themes: Theme[];
   principal: (Omit<CvDocument, "style"> & { style: Partial<Style> }) | null;
   recits: Recit[];
+  contacts: Record<string, Contacts>;
   objectif: string;
   textes: Record<string, Tache>;
   lectures: string[];
@@ -124,12 +137,12 @@ export type Espace = {
 const importeDe = ({ principal }: Espace, style?: Style): Theme[] =>
   style && principal?.propre ? [{ cle: "cv-importe", nom: "CV importé", genre: "CV importé", style }] : [];
 
-export function construire(espace: Espace, { nom, quete, cv, offres, analyses, contacts }: Contenu): Profil {
-  const { cle, themes, textes, etat, objectif, recits, principal: recu } = espace;
+export function construire(espace: Espace, { nom, quete, cv, offres, analyses }: Contenu): Profil {
+  const { cle, themes, textes, etat, objectif, recits, contacts, principal: recu } = espace;
   const principal = recu && { ...recu, style: completerStyle(recu.style) };
   const completes = offres.flatMap((annonce) => {
     const court = annonce.id.slice(0, 8);
-    return analyses[court] ? [completer(annonce, analyses[court], contacts, textes[court])] : [];
+    return analyses[court] ? [completer(annonce, analyses[court], contacts[court], textes[court])] : [];
   });
   const proposes = [...importeDe(espace, principal?.style), ...themes.map((theme) => ({ ...theme, genre: "Partagés" }))];
   const metiers = Object.fromEntries(Object.entries(cv?.familles ?? {}).map(([famille, metier]) => [famille, metier.nom]));

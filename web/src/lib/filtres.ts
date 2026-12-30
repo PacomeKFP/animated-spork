@@ -30,7 +30,7 @@ export const OPTIONS: Choix = {
   simple: { nom: "Candidature simplifiée", garde: ({ simplifiee }) => simplifiee },
   anglais: { nom: "Anglais accessible", garde: ({ notes }) => notes[3] >= 3 },
   urgent: { nom: "Clôture sous 7 jours", garde: ({ joursRestants }) => joursRestants >= 0 && joursRestants <= 7 },
-  contact: { nom: "Contact identifié", garde: ({ contacts }) => contacts.length > 0 },
+  contact: { nom: "Contact identifié", garde: ({ contacts }) => contacts.liste.length > 0 },
 };
 
 export const TRIS = { score: "Affinité", cloture: "Date de clôture", entreprise: "Entreprise" };

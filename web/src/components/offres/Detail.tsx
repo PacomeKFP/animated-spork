@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
+import Contacts from "@/components/contacts/Contacts";
 import Affinite from "@/components/offres/Affinite";
 import Annonce from "@/components/offres/Annonce";
-import Contacts from "@/components/offres/Contacts";
 import CvAdapte from "@/components/offres/CvAdapte";
 import Titre, { Actions, type Navigation } from "@/components/offres/Titre";
 import Onglets from "@/components/ui/onglets";
