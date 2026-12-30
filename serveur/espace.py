@@ -13,9 +13,6 @@ from serveur.suivi import suivre
 from serveur.taches import fusionner
 from serveur.tri import est_double
 
-PRUDENCE = 0.75
-INTITULE_SEUL = "Annonce à lire sur son site avant de postuler, seul son intitulé est connu ici"
-
 
 class Espace:
     def __init__(self, stockage, cle, generer, maximum):
@@ -55,13 +52,7 @@ class Espace:
 
     def analyser(self, offres):
         lisibles = [offre | {"description": ""} if offre.get("apercu") else offre for offre in offres]
-        analyses = noter_toutes(lisibles, self.lu, self.vises(), self.contenu["recherche"]["contrats"], self.prets)
-        for offre in offres:
-            if offre.get("apercu"):
-                analyse = analyses[offre["id"][:8]]
-                missions, notions, *reste = analyse["notes"]
-                analyse |= {"vigilance": [INTITULE_SEUL], "notes": [round(PRUDENCE * missions, 1), round(PRUDENCE * notions, 1), *reste]}
-        return analyses
+        return noter_toutes(lisibles, self.lu, self.vises(), self.contenu["recherche"]["contrats"], self.prets)
 
     def retirer_closes(self):
         """Les offres closes s'en vont, sauf celles que la personne suit ou dont elle a retouché le CV."""

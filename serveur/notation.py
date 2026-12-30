@@ -12,6 +12,8 @@ from serveur.sens import encoder, retenir
 from serveur.textes import simplifier
 
 PHRASES = 30
+PRUDENCE = 0.75
+INTITULE_SEUL = "Annonce à lire sur son site avant de postuler, seul son intitulé est connu ici"
 
 
 def decouper(description):
@@ -58,12 +60,14 @@ def noter(offre, lu, mesures, contrats):
     anglais, exige = noter_anglais(texte, lu["anglais"])
     lieu, ecart = noter_lieu(offre, lu["points"], contrats)
     couverture = couvrir(demandees, lu["notions"], lu.get("raretes", {}))
-    notes = [round(float(noter_missions(*mesures)), 1), round(float(noter_notions(couverture)), 1), etudes, round(anglais, 1), lieu]
+    prudence = PRUDENCE if offre.get("apercu") else 1
+    proches = [round(float(prudence * note), 1) for note in (noter_missions(*mesures), noter_notions(couverture))]
+    notes = [*proches, etudes, round(anglais, 1), lieu]
     return {
         "notes": notes,
         "verdict": conclure(notes, communes, manquantes),
         "forces": [f"Notions communes : {', '.join(communes[:4])}" if communes else "Intitulé proche du métier recherché"],
-        "vigilance": reserves(notes, manquantes, annees, exige, ecart),
+        "vigilance": [INTITULE_SEUL] if offre.get("apercu") else reserves(notes, manquantes, annees, exige, ecart),
         "presents": communes[:6],
         "absents": manquantes[:6],
     }

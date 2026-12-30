@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from essais.conftest import CV, OFFRE, encoder
-from serveur import apports, collecte, criteres, index, notation, notes, priorites, recherche, rythme, sens, tri
+from serveur import annonces, apports, bareme, collecte, criteres, index, lecture, notation, notes, priorites, recherche, rythme, sens, tri
 from serveur.espace import Espace
 from serveur.stockage import Stockage
 
@@ -341,3 +341,12 @@ def test_les_phrases_d_une_offre_connue_viennent_de_l_index(tmp_path, monkeypatc
     prets = recherche.retrouver(tmp_path, ["stagefr"], ["stage"], {offre["url"]})
     assert list(prets) == [offre["id"]]
     assert np.allclose(prets[offre["id"]], notation.vectoriser([offre])[0], atol=0.01)
+
+
+def test_l_avis_suit_la_note_quand_seul_l_intitule_est_connu():
+    offre = annonces.annonce(**OFFRE)
+    notions = lecture.relever(f"{offre['titre']} {offre['description']}")
+    lu = {"notions": notions, "raretes": dict.fromkeys(notions, 10), "etudes": 5, "anglais": 4, "points": []}
+    analyses = [notation.noter(offre | {"apercu": seul}, lu, (0.37, 0.37, 0.37), ["stage"]) for seul in (False, True)]
+    assert [bareme.totaliser(analyse["notes"]) >= 75 for analyse in analyses] == [True, False]
+    assert [analyse["verdict"].startswith("Très proche") for analyse in analyses] == [True, False]
