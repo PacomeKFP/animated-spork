@@ -17,6 +17,15 @@ export const POLICES = {
   "cormorant-garamond": "Cormorant",
   "libre-baskerville": "Baskerville",
   "crimson-pro": "Crimson",
+  carlito: "Carlito (Calibri)",
+  arimo: "Arimo (Arial)",
+  tinos: "Tinos (Times)",
+  caladea: "Caladea (Cambria)",
+  gelasio: "Gelasio (Georgia)",
+  roboto: "Roboto",
+  "open-sans": "Open Sans",
+  lato: "Lato",
+  "latin-modern": "Latin Modern (LaTeX)",
 };
 
 export type Police = keyof typeof POLICES;

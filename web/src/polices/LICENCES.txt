@@ -1,0 +1,5 @@
+Polices réduites aux caractères latins, distribuées sous licence libre.
+
+Latin Modern : GUST Font License, https://www.gust.org.pl/projects/e-foundry/latin-modern
+Toutes les autres : Google Fonts, sous SIL Open Font License 1.1 ou Apache License 2.0.
+Les auteurs de chaque police sont inscrits dans son fichier.
