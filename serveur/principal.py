@@ -29,9 +29,11 @@ def confier(stockage, cle, note, document, nom):
 
 
 def installer(stockage, cle, document):
-    """Nouveau CV principal, ou aucun quand il reste à composer ; l'ancien rejoint « Mes CV »."""
-    if ancien := lire_principal(stockage, cle, stockage.lire("personnes", cle, "contenu")):
+    """Nouveau CV principal, ou aucun quand il reste à composer ; l'ancien rejoint « Mes CV » s'il est différent."""
+    ancien = lire_principal(stockage, cle, stockage.lire("personnes", cle, "contenu"))
+    if ancien and ancien != document:
         ranger_cv(stockage, cle, ancien, "Ancien CV principal")
+    if ancien:
         poser_note(stockage, cle, PRINCIPAL, None)
     if document:
         stockage.ecrire("personnes", cle, "importe", valeur=document)

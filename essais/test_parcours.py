@@ -104,6 +104,14 @@ def test_un_nouveau_cv_remplace_l_ancien(site):
     assert (notes["cv-base"], range_["nom"], notes[range_["cle"]]["entete"]["titre"]) == (None, "Ancien CV principal", "Retouché")
 
 
+def test_le_meme_cv_depose_deux_fois_ne_laisse_pas_de_double(site):
+    personne = ajouter(site)
+    for _ in range(2):
+        depot = {"files": {"fichier": ("neuf.txt", CV.encode())}, "data": {"document": json.dumps(EXEMPLE["document"])}}
+        assert site.post("/api/moi/depart", **depot, headers=entrer(personne)).status_code == 200
+    assert len(json.loads(lire(site, personne)["notes"]["mes-cv"]["json"])) == 1
+
+
 def test_les_recits_se_rangent_se_corrigent_et_s_effacent(site):
     personne = ajouter(site)
     acces = entrer(personne)
