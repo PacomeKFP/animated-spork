@@ -26,13 +26,15 @@
 }
 
 .feuille {
+  --pt: calc(100cqw / 595.28 * var(--taille));
   --pale: color-mix(in srgb, var(--teinte) 8%, var(--papier-cv));
   --filet: color-mix(in srgb, var(--teinte) 28%, var(--papier-cv));
   --discret: #525d60;
   --m: calc(3.3em * var(--marge));
   --e: var(--espace);
   position: relative;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   overflow: clip;
   min-height: calc(100cqw * 297 / 210);
   background: var(--papier-cv);
@@ -40,61 +42,18 @@
   font-size: calc(100cqw / 79.4 * var(--taille));
   font-kerning: none;
   font-variant-ligatures: none;
+  hyphens: manual;
   line-height: calc(1.3 + 0.08 * var(--espace));
   overflow-wrap: anywhere;
   color-scheme: light;
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: 2em;
-  }
-  .identite {
+  .groupe:last-of-type {
     flex: 1;
-  }
-  img {
-    width: 9em;
-    height: 9em;
-    border-radius: calc(50% * var(--arrondi));
-    object-fit: cover;
   }
   h1,
   h2,
   h3 {
     font-family: var(--titrage);
-  }
-  h1 {
-    color: var(--teinte);
-    font-size: calc(3em * var(--titre, 1));
-    font-weight: 700;
-    line-height: 1.08;
-    text-wrap: balance;
-  }
-  h2 {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 1em;
-    margin-top: 0.25em;
-    font-size: 1.95em;
-    font-weight: 600;
-    line-height: 1.2;
-  }
-  .disponibilite {
-    color: color-mix(in srgb, var(--accent) 78%, #000);
-    font-size: 0.62em;
-  }
-  .coordonnees {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2em 0.8em;
-    margin-top: 0.45em;
-    font-size: 1.12em;
-  }
-  .coordonnees > * + * {
-    padding-left: 0.8em;
-    border-left: 1px solid color-mix(in srgb, currentcolor 40%, transparent);
   }
   section + section {
     margin-top: calc(1.15em * var(--e));
@@ -109,7 +68,7 @@
     font-weight: 700;
     line-height: 1.25;
   }
-  h3 i {
+  h3 > i {
     display: none;
     flex: none;
     background: var(--accent);
@@ -137,42 +96,34 @@
     color: var(--discret);
     font-size: 1.1em;
   }
+  .lieu:has(time) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1em;
+  }
   .ligne,
   li {
     font-size: 1.14em;
+  }
+  .lignes > * + * {
+    margin-top: var(--entre, 0);
   }
   aside h4 {
     font-size: 1.14em;
   }
   aside .ligne + .ligne {
-    margin-top: calc(0.45em * var(--e));
+    margin-top: var(--entre, calc(0.45em * var(--e)));
   }
   ul {
     margin-top: 0.2em;
   }
-  li {
-    position: relative;
-    padding-left: 1.1em;
-  }
-  li::before {
-    position: absolute;
-    top: 0.52em;
-    left: 0.2em;
-    width: 0.34em;
-    height: 0.34em;
-    border-radius: 50%;
-    background: var(--accent);
-    content: "";
-  }
-  mark {
-    background: none;
+  .accent {
     color: color-mix(in srgb, var(--accent) 88%, #000);
   }
-  em {
-    font-style: italic;
-  }
-  u {
-    text-decoration: underline;
+  /* Un passage plus grand ou d'une autre police garde l'interligne de son paragraphe. */
+  [data-marques] {
+    line-height: 0;
     text-underline-offset: 0.15em;
   }
   .libre {
@@ -181,36 +132,7 @@
   }
 }
 
-.feuille [contenteditable] {
-  border-radius: 3px;
-  outline: none;
-  cursor: text;
-  transition: box-shadow 120ms;
-}
-
-.feuille [contenteditable]:empty::before {
-  color: color-mix(in srgb, currentcolor 45%, transparent);
-  font-weight: 400;
-  content: attr(data-invite);
-}
-
-.feuille [contenteditable]:hover {
-  box-shadow: 0 0 0 3px #d58a7733;
-}
-
-.feuille [contenteditable]:focus {
-  box-shadow: 0 0 0 3px #d58a7788;
-}
-
-/* Hors du bloc en cours de modification, un champ vide ne prend aucune place, comme dans le PDF. */
-.feuille
-  :is(.etape:has([contenteditable]:not(:empty)), header):not(:focus-within)
-  :is(li, .lieu, time, .ligne, .disponibilite, .coordonnees > span):has(> [contenteditable]:empty),
-.feuille .etape:has([contenteditable]:not(:empty)):not(:focus-within) :is(ul, h4):not(:has([contenteditable]:not(:empty))) {
-  display: none;
-}
-
-/* Le décor se pose au-dessus des fonds colorés et sous le texte, hors de la grille des colonnes. */
+/* Le décor se pose au-dessus des fonds colorés et sous le texte, hors des colonnes. */
 .decor {
   position: absolute;
   inset: 0;
@@ -221,4 +143,9 @@
 .ornement i {
   position: absolute;
   display: block;
+}
+
+.feuille :is(header, .corps, aside, .bande) > * {
+  position: relative;
+  z-index: 1;
 }

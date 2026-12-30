@@ -2,7 +2,9 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, JsonValue
+
+Style = Annotated[dict[str, JsonValue], Field(max_length=60)]
 
 
 class Note(BaseModel):
@@ -20,7 +22,7 @@ class Theme(BaseModel):
     cle: str = Field(pattern=r"^[\w-]{1,60}$")
     nom: str = Field(min_length=1, max_length=60)
     genre: str = Field(max_length=40)
-    style: dict[str, str | float | bool]
+    style: Style
 
 
 Apercu = Annotated[str, Field(pattern=r"^data:image/(jpeg|png);base64,", max_length=3_000_000)]
@@ -33,7 +35,7 @@ class Image(BaseModel):
 
 
 class Apparence(BaseModel):
-    style: dict[str, str | float | bool]
+    style: Style
     apercu: Apercu
     choix: Choix
 

@@ -1,0 +1,121 @@
+.feuille {
+  header {
+    display: flex;
+    align-items: center;
+    gap: 2em;
+  }
+  .identite {
+    flex: 1;
+  }
+  img {
+    width: 9em;
+    height: 9em;
+    border-radius: calc(50% * var(--arrondi));
+    object-fit: cover;
+  }
+  h1 {
+    color: var(--teinte);
+    font-size: calc(3em * var(--titre, 1));
+    font-weight: 700;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  h2 {
+    margin-top: 0.25em;
+    font-size: 1.95em;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .rang:has(> span + span) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1em;
+  }
+  .disponibilite {
+    color: color-mix(in srgb, var(--accent) 78%, #000);
+    font-size: 0.62em;
+  }
+  p.disponibilite {
+    margin-top: 0.2em;
+    font-size: 1.21em;
+    font-weight: 600;
+  }
+  h1 > .disponibilite {
+    font-size: 0.4em;
+  }
+
+  .coordonnees {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2em var(--entre, 0.8em);
+    margin-top: 0.45em;
+    font-size: 1.12em;
+    font-style: normal;
+  }
+  &[data-separateur="trait"] .coordonnee + .coordonnee {
+    padding-left: 0.8em;
+    border-left: 1px solid color-mix(in srgb, currentcolor 40%, transparent);
+  }
+  &:is([data-separateur="barre"], [data-separateur="point"]) .coordonnees {
+    display: block;
+  }
+  .separation {
+    font-style: normal;
+    white-space: pre;
+  }
+  .saut {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .icone {
+    display: inline-block;
+    height: 0.95em;
+    margin-right: var(--icone-ecart, 0.42em);
+    color: var(--icone-couleur, var(--accent));
+    fill: currentcolor;
+    vertical-align: -0.1em;
+  }
+  &:is([data-contact="colonne"], [data-contact="droite"]) .coordonnees {
+    display: flex;
+    flex-direction: column;
+
+    .separation,
+    .saut {
+      display: none;
+    }
+    .coordonnee {
+      padding-left: 0;
+      border: 0;
+    }
+  }
+  &[data-contact="droite"] .coordonnees {
+    flex: none;
+    max-width: 45%;
+    margin-top: 0;
+  }
+
+  &:is([data-entete="centre"], [data-alignement="centre"]) {
+    header {
+      flex-direction: column;
+      gap: 1em;
+      text-align: center;
+    }
+    :is(.rang, .coordonnees) {
+      justify-content: center;
+    }
+  }
+  &[data-contact="droite"]:is([data-entete="centre"], [data-alignement="centre"]) header {
+    flex-direction: row;
+  }
+  &[data-alignement="droite"] {
+    header {
+      text-align: right;
+    }
+    :is(.rang, .coordonnees) {
+      justify-content: flex-end;
+    }
+  }
+}

@@ -1,27 +1,28 @@
-import { Fragment, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { points } from "@/lib/lettre";
+import { famille, type Police } from "@/lib/polices";
+import { analyser, decrire, type Marques, type Passage } from "@/lib/riche";
 
-const RESULTAT = /^Résultat : /;
-const BALISE = /<([biuc])>(.*?)<\/\1>/s;
-const RENDUS = {
-  b: (contenu: ReactNode) => <strong>{contenu}</strong>,
-  i: (contenu: ReactNode) => <em>{contenu}</em>,
-  u: (contenu: ReactNode) => <u>{contenu}</u>,
-  c: (contenu: ReactNode) => <mark>{contenu}</mark>,
-};
+const habiller = ({ b, n, i, u, k, s, p }: Marques): CSSProperties => ({
+  fontWeight: b === undefined ? (n === undefined ? undefined : 400) : 700,
+  fontStyle: i === undefined ? undefined : "italic",
+  textDecoration: u === undefined ? undefined : "underline",
+  color: k,
+  fontSize: s && points(Number(s)),
+  fontFamily: p && famille(p as Police),
+});
 
-const lire = (texte: string): ReactNode => {
-  const trouve = BALISE.exec(texte);
-  if (!trouve) return texte;
-  const suite = trouve.index + trouve[0].length;
+function Morceau({ texte, marques }: Passage): ReactNode {
+  if (!Object.keys(marques).length) return texte;
+  const { a, c, e } = marques;
+  const Balise = a ? "a" : e === undefined ? "span" : "sup";
   return (
-    <Fragment>
-      {texte.slice(0, trouve.index)}
-      {RENDUS[trouve[1] as keyof typeof RENDUS](lire(trouve[2]))}
-      {lire(texte.slice(suite))}
-    </Fragment>
+    <Balise data-marques={decrire(marques)} {...(a && { href: a })} className={c === undefined ? undefined : "accent"} style={habiller(marques)}>
+      {texte}
+    </Balise>
   );
-};
+}
 
 export default function Riche({ texte }: { texte: string }) {
-  return lire(texte.replace(RESULTAT, "<b>Résultat :</b> "));
+  return analyser(texte).map((passage, rang) => <Morceau key={rang} {...passage} />);
 }

@@ -11,13 +11,13 @@
   &[data-titres="souligne"][data-cote="plein"] aside h3 {
     border-color: color-mix(in srgb, var(--sur-teinte) 45%, transparent);
   }
-  &[data-titres="ligne"] h3 i {
+  &[data-titres="ligne"] h3 > i {
     display: block;
     flex: 1;
     height: 1px;
     background: color-mix(in srgb, var(--accent) 60%, transparent);
   }
-  &[data-titres="barre"] h3 i {
+  &[data-titres="barre"] h3 > i {
     display: block;
     order: -1;
     width: 0.28em;
@@ -30,7 +30,7 @@
     gap: 0.22em;
     margin-bottom: 0.55em;
   }
-  &[data-titres="court"] h3 i {
+  &[data-titres="court"] h3 > i {
     display: block;
     width: 2em;
     height: 0.16em;
@@ -78,7 +78,7 @@
     }
     h4 > span,
     .lieu,
-    ul {
+    .lignes {
       grid-column: 2;
     }
     h4 > span {
@@ -107,29 +107,5 @@
     border-radius: calc(1.1em * var(--arrondi));
     background: color-mix(in srgb, var(--teinte) 7%, var(--papier-cv));
     color: #1d2628;
-  }
-
-  &[data-puces="tiret"] li::before {
-    top: 0.66em;
-    width: 0.6em;
-    height: 0.09em;
-    border-radius: 0;
-  }
-  &[data-puces="carre"] li::before {
-    border-radius: 0;
-  }
-  &[data-puces="aucune"] li {
-    padding-left: 0;
-  }
-  &[data-puces="aucune"] li::before {
-    content: none;
-  }
-  &[data-cote="plein"] aside li::before {
-    background: currentcolor;
-  }
-
-  > :is(header, .corps, aside) > * {
-    position: relative;
-    z-index: 1;
   }
 }

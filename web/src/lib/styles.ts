@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { DECORS } from "@/lib/decors";
+import type { Lettre } from "@/lib/lettre";
 import { famille, type Police } from "@/lib/polices";
 
 export const FORMES_DE_THEME = {
@@ -14,9 +15,12 @@ export const FORMES_DE_THEME = {
       trait: "Filet dessous",
       carte: "Carte",
       cote: "Dans la colonne",
+      corps: "Dans la partie principale",
     },
   },
-  alignement: { nom: "Nom et titre", choix: { gauche: "À gauche", centre: "Centré" } },
+  alignement: { nom: "Nom et titre", choix: { gauche: "À gauche", centre: "Centré", droite: "À droite" } },
+  contact: { nom: "Coordonnées", choix: { ligne: "En ligne", colonne: "En colonne", droite: "À droite du nom" } },
+  separateur: { nom: "Entre les coordonnées", choix: { trait: "Filet", barre: "Barre", point: "Point", espace: "Espace" } },
   cote: { nom: "Fond de la colonne", choix: { aucun: "Aucun", trait: "Filet", pale: "Teinte pâle", plein: "Couleur pleine" } },
   titres: {
     nom: "Titres de rubrique",
@@ -31,8 +35,22 @@ export const FORMES_DE_THEME = {
     },
   },
   parcours: { nom: "Parcours", choix: { simple: "Simple", frise: "Ligne de temps", dates: "Dates à gauche" } },
+  dates: { nom: "Dates", choix: { titre: "Au bout de l'intitulé", lieu: "Au bout du lieu" } },
   competences: { nom: "Compétences", choix: { texte: "Texte", etiquettes: "Étiquettes", cartes: "Cartes" } },
-  puces: { nom: "Puces", choix: { rond: "Rond", tiret: "Tiret", carre: "Carré", aucune: "Aucune" } },
+  puces: {
+    nom: "Puces",
+    choix: {
+      rond: "Rond",
+      cercle: "Cercle",
+      tiret: "Tiret",
+      carre: "Carré",
+      losange: "Losange",
+      losanges: "Quatre losanges",
+      fleche: "Flèche",
+      coche: "Coche",
+      aucune: "Aucune",
+    },
+  },
   ornement: { nom: "Décor", choix: Object.fromEntries(Object.entries(DECORS).map(([cle, { nom }]) => [cle, nom])) },
   place: {
     nom: "Position du décor",
@@ -51,6 +69,9 @@ export const MESURES = {
 
 export type Mesure = keyof typeof MESURES;
 export type Couleurs = { teinte: string; accent: string; papier: string };
+type Bords = [haut: number, droite: number, bas: number, gauche: number];
+/** Mise en page relevée en points sur un CV importé, à la place des proportions du thème. */
+export type Gabarit = { entete: Bords; corps: Bords; cote: Bords; colonne: number };
 export type Style = Record<Axe, string> &
   Record<Mesure, number> &
   Couleurs & {
@@ -63,6 +84,9 @@ export type Style = Record<Axe, string> &
     decorOpacite: number;
     decorCouleur: string;
     decorDouble: boolean;
+    icones: boolean;
+    roles?: Record<string, Lettre>;
+    gabarit?: Gabarit;
   };
 export type Theme = { cle: string; nom: string; genre: string; style: Style };
 
@@ -71,6 +95,10 @@ export const BASE: Style = {
   disposition: "gauche",
   entete: "trait",
   alignement: "gauche",
+  contact: "ligne",
+  separateur: "trait",
+  dates: "titre",
+  icones: true,
   cote: "plein",
   titres: "nu",
   parcours: "simple",
@@ -116,7 +144,15 @@ export function luminosite(couleur: string) {
   return r * 0.299 + v * 0.587 + b * 0.114;
 }
 
-export const variables = ({ teinte, accent, papier, police, titrage, taille, espace, marge, largeur, arrondi }: Style) =>
+const encadrer = (bords: Bords) => bords.map((bord) => `calc(var(--pt) * ${bord})`).join(" ");
+const mesurer = ({ entete, corps, cote, colonne }: Gabarit) => ({
+  "--bords-entete": encadrer(entete),
+  "--bords-corps": encadrer(corps),
+  "--bords-cote": encadrer(cote),
+  "--colonne": `calc(var(--pt) * ${colonne})`,
+});
+
+export const variables = ({ teinte, accent, papier, police, titrage, taille, espace, marge, largeur, arrondi, gabarit }: Style) =>
   ({
     "--teinte": teinte,
     "--accent": accent,
@@ -129,6 +165,11 @@ export const variables = ({ teinte, accent, papier, police, titrage, taille, esp
     "--arrondi": arrondi,
     "--titrage": famille(titrage),
     fontFamily: famille(police),
+    ...(gabarit && mesurer(gabarit)),
   }) as CSSProperties;
 
-export const attributs = (style: Style) => Object.fromEntries((Object.keys(FORMES_DE_THEME) as Axe[]).map((axe) => [`data-${axe}`, style[axe]]));
+export const attributs = (style: Style) => ({
+  ...Object.fromEntries((Object.keys(FORMES_DE_THEME) as Axe[]).map((axe) => [`data-${axe}`, style[axe]])),
+  "data-capitales": style.capitales,
+  "data-mesure": style.gabarit ? "points" : "theme",
+});

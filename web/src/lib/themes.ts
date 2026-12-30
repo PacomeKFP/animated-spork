@@ -886,4 +886,5 @@ export const THEMES: Theme[] = Object.entries(GENRES).flatMap(([genre, lignes]) 
   lignes.map(([cle, nom, reglages]) => ({ cle, nom, genre, style: { ...BASE, ...reglages, modele: cle } })),
 );
 
-export const completer = (style: Partial<Style>): Style => ({ ...(THEMES.find(({ cle }) => cle === style.modele)?.style ?? BASE), ...style });
+/** Complète un style enregistré, sans ajouter d'icônes aux CV faits avant leur arrivée. */
+export const completer = (style: Partial<Style>): Style => ({ ...(THEMES.find(({ cle }) => cle === style.modele)?.style ?? BASE), icones: false, ...style });

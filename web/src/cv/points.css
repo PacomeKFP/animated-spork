@@ -1,0 +1,42 @@
+/* CV repris d'un fichier : chaque distance vient du modèle, en points, à la place des proportions du thème. */
+.feuille[data-mesure="points"] {
+  padding: 0;
+
+  header {
+    display: block;
+    margin: 0;
+    padding: var(--bords-entete);
+    border: 0;
+  }
+  .corps {
+    padding: var(--bords-corps);
+  }
+  aside {
+    margin: 0;
+    padding: var(--bords-cote);
+    border: 0;
+  }
+  :is(.corps, aside) header {
+    padding: 0;
+  }
+  &[data-disposition="gauche"] .groupe:not([data-plein]) {
+    grid-template-columns: var(--colonne) minmax(0, 1fr);
+  }
+  &[data-disposition="droite"] .groupe:not([data-plein]) {
+    grid-template-columns: minmax(0, 1fr) var(--colonne);
+  }
+  :is(h1, h2, h3, h4, p, ul, section, .etape, .lignes, .coordonnees, .rang) {
+    margin: 0;
+  }
+  .etape + .etape,
+  section + section,
+  .lignes > * + * {
+    margin-top: var(--entre, 0);
+  }
+  :is(h3, h4, .lieu, .rang) {
+    padding: 0;
+  }
+  :is(h1, .rang) {
+    text-wrap: wrap;
+  }
+}

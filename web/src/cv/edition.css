@@ -1,0 +1,33 @@
+.feuille [contenteditable] {
+  border-radius: 3px;
+  outline: none;
+  cursor: text;
+  transition: box-shadow 120ms;
+}
+
+.feuille [contenteditable]:empty::before,
+.feuille .lignes[data-vide] > :first-child:empty::after {
+  color: color-mix(in srgb, currentcolor 45%, transparent);
+  font-weight: 400;
+  content: attr(data-invite);
+}
+
+.feuille .lignes[data-vide] > :first-child:empty::after {
+  content: "Écrire ici";
+}
+
+.feuille [contenteditable]:hover {
+  box-shadow: 0 0 0 3px #d58a7733;
+}
+
+.feuille [contenteditable]:focus {
+  box-shadow: 0 0 0 3px #d58a7788;
+}
+
+/* Hors du bloc en cours de modification, un champ vide ne prend aucune place, comme dans le PDF. */
+.feuille :is(.etape:has([data-champ]:not([data-vide])), header):not(:focus-within) {
+  .lignes[data-vide],
+  :is(h4, time, .lieu, .disponibilite, .coordonnee):has([data-vide]):not(:has([data-champ]:not([data-vide]))) {
+    display: none;
+  }
+}

@@ -1,61 +1,64 @@
 import { memo, useContext } from "react";
+import Coordonnees from "@/components/cv/Coordonnees";
 import Texte from "@/components/cv/Texte";
-import type { Entete } from "@/lib/cv";
-import { Redaction, viser } from "@/lib/redaction";
+import { type ChampEntete, type Entete, RANGS } from "@/lib/cv";
+import { enCss } from "@/lib/lettre";
+import { useMise } from "@/lib/mise";
+import { Redaction } from "@/lib/redaction";
 
-function Coordonnees({ lignes }: { lignes: string[] }) {
-  const suite = (rang: number) => ({
-    couper:
-      (avant: string, apres: string[]) =>
-      ({ entete }: { entete: Entete }) => {
-        entete.coordonnees.splice(rang, 1, avant, ...apres);
-        viser({ bloc: "coordonnees", rang: rang + 1 });
-      },
-    fusionner: () => null,
-  });
+type Ecrit = Exclude<ChampEntete, "coordonnees">;
+const INVITES: Record<Ecrit, string> = { titre: "Métier visé", nom: "Prénom et nom", disponibilite: "Disponibilité" };
+
+function Champ({ entete, nom }: { entete: Entete; nom: Ecrit }) {
+  const ecrire =
+    (texte: string) =>
+    (cv: { entete: Entete }): void => {
+      cv.entete[nom] = texte;
+    };
+  return <Texte champ={`entete.${nom}`} sorte={nom} valeur={entete[nom]} invite={INVITES[nom]} ecrire={ecrire} />;
+}
+
+function Rang({ entete, champs, premier }: { entete: Entete; champs: ChampEntete[]; premier: boolean }) {
+  const redige = useContext(Redaction);
+  const { lettre } = useMise();
+  const [tete, ...suite] = champs.filter((champ): champ is Ecrit => champ !== "coordonnees" && (!!redige || !!entete[champ]));
+  if (!tete) return null;
+  const Balise = tete === "disponibilite" ? "p" : premier ? "h1" : "h2";
+  const style = (champ: Ecrit) => enCss(lettre(champ, entete.reglages?.[champ]));
   return (
-    <div className="coordonnees">
-      {lignes.map((ligne, rang) => (
-        <span key={`${rang}-${ligne}`}>
-          <Texte
-            valeur={ligne}
-            invite="Coordonnée"
-            repere={{ bloc: "coordonnees", rang }}
-            suite={suite(rang)}
-            ecrire={(texte) =>
-              ({ entete }) =>
-                entete.coordonnees.splice(rang, 1, ...(texte ? [texte] : []))
-              }
-          />
+    <Balise className={`rang ${tete}`} style={style(tete)}>
+      <span>
+        <Champ entete={entete} nom={tete} />
+      </span>
+      {suite.map((champ) => (
+        <span key={champ} className={champ} style={style(champ)}>
+          <Champ entete={entete} nom={champ} />
         </span>
       ))}
-    </div>
+    </Balise>
   );
 }
 
-const INVITES = { titre: "Métier visé", nom: "Prénom et nom", disponibilite: "Disponibilité" };
-
 function EnTete({ entete }: { entete: Entete }) {
-  const redige = useContext(Redaction);
-  const champ = (nom: keyof typeof INVITES) => (
-    <Texte
-      valeur={entete[nom]}
-      invite={INVITES[nom]}
-      ecrire={(texte) => (cv) => {
-        cv.entete[nom] = texte;
-      }}
-    />
-  );
+  const { style, lettre } = useMise();
+  const { rangs = RANGS, photo, photoGauche, reglages } = entete;
+  const premier = rangs.findIndex((rang) => rang.some((champ) => champ === "titre" || champ === "nom"));
+  const portrait = photo && <img src={photo} alt="" style={enCss(reglages?.photo)} />;
+  const aDroite = style.contact === "droite" && <Coordonnees entete={entete} />;
   return (
-    <header data-rubrique="entete">
+    <header data-rubrique="entete" style={enCss(lettre("entete" as never, reglages?.entete))}>
+      {photoGauche && portrait}
       <div className="identite">
-        <h1>{champ("titre")}</h1>
-        <h2>
-          <span>{champ("nom")}</span> {(redige || entete.disponibilite) && <span className="disponibilite">{champ("disponibilite")}</span>}
-        </h2>
-        <Coordonnees lignes={redige ? entete.coordonnees : entete.coordonnees.filter(Boolean)} />
+        {rangs.map((rang, position) =>
+          rang.includes("coordonnees") ? (
+            !aDroite && <Coordonnees key="coordonnees" entete={entete} />
+          ) : (
+            <Rang key={rang.join()} entete={entete} champs={rang} premier={position === premier} />
+          ),
+        )}
       </div>
-      {entete.photo && <img src={entete.photo} alt="" />}
+      {aDroite}
+      {!photoGauche && portrait}
     </header>
   );
 }

@@ -1,4 +1,5 @@
 import { estStage, type Offre } from "@/lib/donnees";
+import type { Reglages } from "@/lib/lettre";
 import { BASE, type Style } from "@/lib/styles";
 
 type Vise = Pick<Offre, "famille" | "profil" | "titre_cv" | "cles" | "contrat" | "ordre">;
@@ -26,14 +27,25 @@ export const FORMES = {
 };
 
 export type Forme = keyof typeof FORMES;
-export type Element = Etape & { id: string; lignes: string[] };
-export type Place = "corps" | "cote" | "libre";
-export type Cadre = { x: number; y: number; l: number };
-export type Section = { id: string; titre: string; forme: Forme; place: Place; visible: boolean; elements: Element[]; cadre?: Cadre };
-export type Entete = { titre: string; nom: string; disponibilite: string; coordonnees: string[]; photo: string };
+export type Element = Etape & { id: string; lignes: string[]; reglages?: Reglages };
+export type Place = "corps" | "cote" | "large" | "libre";
+export type Cadre = { x: number; y: number; l: number; fond?: string; bord?: string };
+/** Largeur en sixièmes de la zone, colonnes pour répartir le contenu. */
+type Presentation = { largeur?: number; colonnes?: number; cadre?: Cadre; reglages?: Reglages };
+export type Section = Presentation & { id: string; titre: string; forme: Forme; place: Place; visible: boolean; elements: Element[] };
+export type ChampEntete = "titre" | "nom" | "disponibilite" | "coordonnees";
+export type Entete = Record<Exclude<ChampEntete, "coordonnees">, string> & {
+  coordonnees: string[];
+  photo: string;
+  photoGauche?: boolean;
+  rangs?: ChampEntete[][];
+  reglages?: Reglages;
+};
 export type CvDocument = { entete: Entete; sections: Section[]; style: Style };
 
 export const CADRE: Cadre = { x: 55, y: 8, l: 34 };
+export const RANGS: ChampEntete[][] = [["titre"], ["nom", "disponibilite"], ["coordonnees"]];
+export const SAUT = "\n";
 const VIERGE = { titre: "", lieu: "", dates: "", lignes: [] };
 
 export const creerElement = (contenu: Partial<Element> = {}): Element => ({ ...VIERGE, id: crypto.randomUUID().slice(0, 8), ...contenu });

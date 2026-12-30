@@ -1,12 +1,15 @@
-import { type ClipboardEvent, type FocusEvent, type KeyboardEvent, useContext, useLayoutEffect, useRef } from "react";
+import { type Ref, useContext } from "react";
 import Riche from "@/components/cv/Riche";
-import type { CvDocument } from "@/lib/cv";
-import { Redaction, type Repere, reprendre } from "@/lib/redaction";
-import { propre, relire } from "@/lib/riche";
+import type { Recette } from "@/lib/edition";
+import type { Role } from "@/lib/lettre";
+import { Redaction } from "@/lib/redaction";
+import { relire } from "@/lib/riche";
+import { lireSelection } from "@/lib/selection";
+import { useZone } from "@/lib/zone";
 
-type Recette = (cv: CvDocument) => void;
-export type Suite = { couper: (avant: string, apres: string[]) => Recette; fusionner: (texte: string) => Recette | null };
-type Props = { valeur: string; invite: string; ecrire: (texte: string) => Recette; repere?: Repere; suite?: Suite };
+/** Ce que font Entrée et Effacer dans une suite de textes, comme les coordonnées. */
+export type Suite = { couper: (avant: string, apres: string) => Recette; fusionner: () => Recette };
+type Props = { champ: string; sorte: Role; valeur: string; invite: string; ecrire: (texte: string) => Recette; suite?: Suite };
 
 function separer(zone: HTMLElement) {
   const curseur = getSelection()?.getRangeAt(0);
@@ -15,95 +18,39 @@ function separer(zone: HTMLElement) {
   const reste = document.createRange();
   reste.setStart(curseur.endContainer, curseur.endOffset);
   reste.setEnd(zone, zone.childNodes.length);
-  const apres = reste.extractContents();
-  return { avant: propre(relire(zone)), apres: propre(relire(apres)) };
+  const apres = relire(reste.extractContents());
+  return [relire(zone), apres] as const;
 }
 
-const auDebut = (zone: HTMLElement) => {
-  const curseur = getSelection()?.getRangeAt(0);
-  if (!curseur?.collapsed) return false;
-  const avant = document.createRange();
-  avant.selectNodeContents(zone);
-  avant.setEnd(curseur.startContainer, curseur.startOffset);
-  return !avant.toString();
-};
-
-const quitter = (zone: HTMLElement) => {
-  zone.blur();
-  return true;
-};
-
-function preparer(suite: Suite | undefined, appliquer: (recette: Recette) => void) {
-  const inserer = (zone: HTMLElement, lignes: string[]) => {
+/** Entrée coupe le texte en deux coordonnées, Effacer retire celle qui est vide. */
+function useTouches(suite: Suite | undefined) {
+  const modifier = useContext(Redaction);
+  const passer = (zone: HTMLElement) => {
     const coupe = suite && separer(zone);
-    if (coupe) appliquer(suite.couper([coupe.avant, lignes[0]].join(""), [...lignes.slice(1, -1), lignes[lignes.length - 1] + coupe.apres]));
-    return !!suite;
+    if (coupe) modifier?.(suite.couper(...coupe));
+    else zone.blur();
+    return true;
   };
-  const fusionner = (zone: HTMLElement) => {
-    const recette = suite && auDebut(zone) ? suite.fusionner(propre(relire(zone))) : null;
-    if (recette) appliquer(recette);
-    return !!recette;
+  const effacer = (zone: HTMLElement) => {
+    const debut = suite && lireSelection()?.fin === 0 && !zone.textContent;
+    if (debut) modifier?.(suite.fusionner());
+    return !!debut;
   };
-  return { inserer, fusionner };
+  return { Enter: passer, Backspace: effacer };
 }
 
-function useFrappe({ suite }: Props, appliquer: (recette: Recette) => void) {
-  const { inserer, fusionner } = preparer(suite, appliquer);
-  const passer = (zone: HTMLElement) => inserer(zone, ["", ""]) || quitter(zone);
-  const touches: Record<string, (zone: HTMLElement) => boolean> = { Escape: quitter, Backspace: fusionner, Enter: passer };
-  const frapper = (evenement: KeyboardEvent<HTMLElement>) => {
-    if (touches[evenement.key]?.(evenement.currentTarget)) evenement.preventDefault();
-  };
-  const coller = (evenement: ClipboardEvent<HTMLElement>) => {
-    evenement.preventDefault();
-    const lignes = evenement.clipboardData.getData("text/plain").split(/\r?\n/).map(propre).filter(Boolean);
-    if (lignes.length < 2 || !inserer(evenement.currentTarget, lignes)) document.execCommand("insertText", false, lignes.join(" "));
-  };
-  return { frapper, coller };
-}
+const EDITABLE = { contentEditable: true, suppressContentEditableWarning: true, spellCheck: true, role: "textbox", tabIndex: 0 } as const;
 
-type PropsZone = Props & { appliquer: (recette: Recette) => void };
-
-function useZone(props: PropsZone) {
-  const { ecrire, repere, appliquer } = props;
-  const zone = useRef<HTMLSpanElement>(null);
-  const initial = useRef("");
-  const { frapper, coller } = useFrappe(props, appliquer);
-  useLayoutEffect(() => {
-    if (zone.current && repere) reprendre(zone.current, repere);
-  });
-  const onFocus = ({ currentTarget }: FocusEvent<HTMLElement>) => {
-    initial.current = propre(relire(currentTarget));
-  };
-  const onBlur = ({ currentTarget }: FocusEvent<HTMLElement>) => {
-    const texte = propre(relire(currentTarget));
-    if (texte !== initial.current) appliquer(ecrire(texte));
-  };
-  return { ref: zone, onFocus, onBlur, onKeyDown: frapper, onPaste: coller };
-}
-
-function Zone(props: PropsZone) {
-  const { valeur, invite } = props;
-  const actions = useZone(props);
+function Zone({ champ, sorte, valeur, invite, ecrire, suite }: Props) {
+  const { ref, ...actions } = useZone({ champ, lire: relire, ecrire, touches: useTouches(suite) });
+  const reperes = { "data-champ": champ, "data-role": sorte, "data-invite": invite, "aria-label": invite, "data-vide": !valeur || undefined };
   return (
-    // biome-ignore lint/a11y/useSemanticElements: la zone garde la mise en page du CV
-    <span
-      key={valeur}
-      {...actions}
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck
-      role="textbox"
-      tabIndex={0}
-      aria-label={invite}
-      data-invite={invite}
-    >
+    <span key={valeur} ref={ref as Ref<HTMLSpanElement>} {...EDITABLE} {...actions} {...reperes}>
       <Riche texte={valeur} />
     </span>
   );
 }
 
 export default function Texte(props: Props) {
-  const modifier = useContext(Redaction);
-  return modifier ? <Zone {...props} appliquer={modifier} /> : <Riche texte={props.valeur} />;
+  return useContext(Redaction) ? <Zone {...props} /> : <Riche texte={props.valeur} />;
 }

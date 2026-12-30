@@ -4,8 +4,12 @@
 @import "@fontsource/zen-maru-gothic/latin-500.css";
 @import "@fontsource/zen-maru-gothic/latin-700.css";
 @import "./cv/feuille.css";
+@import "./cv/entete.css";
+@import "./cv/puces.css";
 @import "./cv/themes.css";
 @import "./cv/details.css";
+@import "./cv/points.css";
+@import "./cv/edition.css";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
