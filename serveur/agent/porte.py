@@ -56,7 +56,10 @@ def creer(stockage, adresse, **travaux):
         if not cle:
             raise HTTPException(404, "Ce lien a expiré : demande-en un autre avec voir_cv.")
         stockage.actualiser()
-        _, document, nom = Moi(stockage, cle, adresse, travaux).cv(offre)
+        try:
+            _, document, nom = Moi(stockage, cle, adresse, travaux).cv(offre)
+        except ToolError as erreur:
+            raise HTTPException(404, str(erreur)) from erreur
         entetes = {"Content-Disposition": f'attachment; filename="{cv.nommer_fichier(document, nom if offre else "")}"'}
         return Response(travaux["imprimer"](document)["pdf"], media_type="application/pdf", headers=entetes)
 

@@ -169,6 +169,7 @@ def lire_annonces(cle, duree=PASSAGE):
 
 @app.function(image=calcul, timeout=2400, schedule=modal.Cron("0 5 * * *", timezone="Europe/Paris"), **commun)
 def actualiser_catalogue():
+    from serveur.annuaire import purger
     from serveur.plateformes import actives
     from serveur.rythme import relancer_echues
     from serveur.tri import SANS_FICHE
@@ -179,6 +180,7 @@ def actualiser_catalogue():
     trouves = {cle: nombre for cle, nombre in recus if isinstance(nombre, int) and nombre}
     stockage.actualiser()
     stockage.ecrire("volumes", valeur=stockage.lire("volumes", defaut={}) | trouves | {"date": int(time.time())})
+    purger(stockage)
     relancer_echues(stockage, preparer.spawn)
     for cle in set(cles) - SANS_FICHE:
         ordonner.spawn(cle)

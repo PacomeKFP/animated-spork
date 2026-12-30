@@ -139,12 +139,12 @@ def test_les_questions_sans_reponse_vont_a_la_personne(monde):
 
 def test_les_pages_de_formulaire_sont_gardees_sans_donnees_personnelles(monde):
     site, personne, agent, demandes = monde
-    champ = {"libelle": "Téléphone", "genre": "texte", "source": "cv", "information": "téléphone 06 12 34 56 78"}
+    champ = {"libelle": "Téléphone", "genre": "texte", "source": "cv", "information": "téléphone d'Awa Diop, 06 12 34 56 78"}
     page = {"offre": offre_de(agent), "adresse": "https://www.recrute.exemple/postuler?jeton=secret", "titre": "Postuler", "champs": [champ]}
     assert "Première page" in agent.utiliser("noter_page", **page)
     assert "vue 1 fois" in agent.utiliser("noter_page", **page, obstacle="CAPTCHA")
     assert [demande[0] for demande in demandes] == ["recrute-exemple"]
     recueil = site.get("/api/admin/formulaires", headers={"Authorization": "Bearer cle-admin"}).text
-    assert "06 12" not in recueil and "secret" not in recueil and personne["cle"] not in recueil
+    assert not [secret for secret in ("06 12", "Diop", "secret", personne["cle"]) if secret in recueil]
     assert json.loads(recueil.split("\n")[0])["vus"] == 2
     assert len(site.get("/api/moi", headers=entrer(personne)).json()["candidatures"]) == 1

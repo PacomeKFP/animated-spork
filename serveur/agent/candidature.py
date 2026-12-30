@@ -1,5 +1,6 @@
 """Outils d'un agent pendant une candidature : pages rencontrées et questions pour la personne."""
 
+import re
 import time
 from typing import Annotated, Literal
 
@@ -35,15 +36,20 @@ def noter_page(
 ) -> str:
     """Décrit une page de formulaire avant de la remplir, sans aucune réponse ni donnée personnelle. Rend ce que l'on sait déjà des formulaires de ce site."""
     moi = MOI.get()
+    court, adresse = moi.offre(offre)["id"][:8], re.split(r"[?#]", adresse)[0]
     page = {"adresse": adresse, "titre": titre, "champs": [champ.model_dump() for champ in champs], "gestes": gestes, "obstacle": obstacle}
-    place, connues = formulaires.noter(moi.stockage, page)
-    court = moi.offre(offre)["id"][:8]
+    place, connues = formulaires.noter(moi.stockage, page, moi.contenu["nom"])
     journal = moi.stockage.lire("personnes", moi.cle, "candidatures", court, defaut={"pages": []})
     etape = {"site": formulaires.lire_site(adresse), "titre": titre, "obstacle": obstacle, "date": int(time.time() * 1000)}
     moi.stockage.ecrire("personnes", moi.cle, "candidatures", court, valeur={"pages": [*journal["pages"], etape][-40:]})
     if place[1] not in connues:
         moi.travaux["photographier"](*place, adresse)
-    return "\n".join(["Page notée.", *(["Déjà vu sur ce site :", *map(resumer, connues.values())] if connues else ["Première page connue de ce site."])])
+    return "\n".join(
+        [
+            "Page notée.",
+            *(["Déjà vu sur ce site, d'après d'autres candidatures :", *map(resumer, connues.values())] if connues else ["Première page connue de ce site."]),
+        ]
+    )
 
 
 def poser_questions(

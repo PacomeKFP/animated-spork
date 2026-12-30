@@ -55,6 +55,13 @@ def chercher(stockage, requete, but):
     return connue
 
 
+def purger(stockage):
+    """Aucun nom n'est gardé plus longtemps que la durée d'une recherche."""
+    for empreinte in stockage.lister("annuaire"):
+        if stockage.lire("annuaire", empreinte)["date"] < time.time() - VALIDITE:
+            stockage.supprimer("annuaire", empreinte)
+
+
 def formuler(offre):
     entreprise, ville, metier = offre["entreprise"], offre["lieu"].split(",")[0], alleger(offre["titre"])
     present = f"Personnes en poste aujourd'hui chez {entreprise}, à {ville} ou tout près. Écarter les anciens salariés et les autres villes."
