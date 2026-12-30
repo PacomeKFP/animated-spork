@@ -16,7 +16,7 @@ from serveur.sens import empreinte
 NATURES = ("stage", "alternance", "emploi")
 LOT = 3000
 FINESSE = 127
-VIDE = {"fiches": [], "debuts": np.zeros(1, dtype=np.int64), "vecteurs": None}
+VIDE = {"fiches": [], "debuts": np.zeros(1, dtype=np.int64), "vecteurs": None, "resumes": None}
 
 
 def ouvrir_fonds(racine, cle):
@@ -36,7 +36,15 @@ def charger(racine, cle, nature):
     with np.load(chemin) as lu:
         if str(lu["empreinte"]) != empreinte():
             return VIDE
-        return {"fiches": json.loads(str(lu["fiches"])), "debuts": lu["debuts"], "vecteurs": lu["vecteurs"]}
+        return {"fiches": json.loads(str(lu["fiches"]))} | {nom: lu[nom] for nom in ("debuts", "vecteurs", "resumes")}
+
+
+def extraire(index, rangs):
+    """Une partie des annonces de l'index, avec leurs phrases."""
+    tailles = np.diff(index["debuts"])[rangs]
+    debuts = np.cumsum([0, *tailles])
+    phrases = np.arange(debuts[-1]) + np.repeat(index["debuts"][rangs] - debuts[:-1], tailles)
+    return {"fiches": [index["fiches"][rang] for rang in rangs], "debuts": debuts, "vecteurs": index["vecteurs"][phrases]}
 
 
 def garder(index, urls):
@@ -53,14 +61,21 @@ def calculer(racine, cle, nouvelles):
         yield fiches, [np.rint(vecteurs * FINESSE).astype(np.int8) for vecteurs in vectoriser(offres)]
 
 
+def resumer(vecteurs):
+    """Un seul vecteur par annonce, la moyenne de ses phrases sans l'intitulé : il suffit à écarter ce qui n'a rien à voir avec un CV."""
+    moyennes = np.array([lignes[min(1, len(lignes) - 1) :].mean(axis=0) for lignes in vecteurs])
+    return np.rint(moyennes / np.maximum(np.linalg.norm(moyennes, axis=1, keepdims=True), 1e-9) * FINESSE).astype(np.int8)
+
+
 def ranger(racine, cle, nature, fiches, vecteurs):
-    dossier = racine / "index"
-    dossier.mkdir(parents=True, exist_ok=True)
-    provisoire = dossier / f"{cle}-{nature}.tmp.npz"
-    debuts = np.cumsum([0, *map(len, vecteurs)])
-    contenu = {"fiches": json.dumps(fiches, ensure_ascii=False), "debuts": debuts, "vecteurs": np.concatenate(vecteurs), "empreinte": empreinte()}
-    np.savez(provisoire, **contenu)
-    provisoire.replace(dossier / f"{cle}-{nature}.npz")
+    chemin = racine / "index" / f"{cle}-{nature}.npz"
+    if not fiches:
+        return chemin.unlink(missing_ok=True)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    provisoire = chemin.with_suffix(".tmp.npz")
+    contenu = {"debuts": np.cumsum([0, *map(len, vecteurs)]), "vecteurs": np.concatenate(vecteurs), "resumes": resumer(vecteurs)}
+    np.savez(provisoire, fiches=json.dumps(fiches, ensure_ascii=False), empreinte=empreinte(), **contenu)
+    provisoire.replace(chemin)
 
 
 def indexer(stockage, cle):
@@ -74,8 +89,8 @@ def indexer(stockage, cle):
         for nouvelles, calcules in calculer(stockage.racine, cle, {url: notions for url, notions in publiees.items() if url not in connues}):
             fiches += nouvelles
             vecteurs += calcules
-        if fiches and len(fiches) != len(connues) or len(connues) != len(ancien["fiches"]):
-            ranger(stockage.racine, cle, nature, fiches, vecteurs or [np.zeros((0, 1), dtype=np.int8)])
+        if len(fiches) != len(connues) or len(connues) != len(ancien["fiches"]):
+            ranger(stockage.racine, cle, nature, fiches, vecteurs)
         total += len(fiches)
     stockage.ecrire("index", cle, valeur={"indexees": total})
     return total

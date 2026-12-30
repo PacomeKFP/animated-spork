@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from essais.conftest import CV, OFFRE, encoder
-from serveur import apports, collecte, criteres, index, notation, priorites, recherche, rythme, sens
+from serveur import apports, collecte, criteres, index, notation, notes, priorites, recherche, rythme, sens, tri
 from serveur.stockage import Stockage
 
 ADMIN = {"Authorization": "Bearer cle-admin"}
@@ -223,6 +223,41 @@ def test_la_note_rapide_est_celle_de_l_examen_detaille():
     rapide = recherche.survoler({"fiches": fiches, "debuts": np.array([0, 12]), "vecteurs": vecteurs * index.FINESSE}, connus, voulus, lu)[0]
     missions = criteres.noter_missions(*notation.mesurer(vecteurs, connus, voulus))
     assert np.isclose(rapide, 30 * missions + 25 * criteres.noter_notions(3 / 7))
+
+
+def test_le_premier_tri_garde_les_meilleures_annonces(monkeypatch):
+    monkeypatch.setattr(recherche, "MINIMUM", 0)
+    tirage = np.random.default_rng(2)
+    normer = lambda lignes: lignes / np.linalg.norm(lignes, axis=1, keepdims=True)  # noqa: E731
+    metiers = normer(tirage.normal(size=(20, 64)))
+    annonces = [np.rint(normer(metiers[rang % 20] + 0.1 * tirage.normal(size=(9, 64))) * index.FINESSE).astype(np.int8) for rang in range(400)]
+    fiches = [{"url": str(rang), "notions": {}} for rang in range(400)]
+    entier = {"fiches": fiches, "debuts": np.arange(401) * 9, "vecteurs": np.concatenate(annonces), "resumes": index.resumer(annonces)}
+    lu = {"notions": {}}
+    garde = recherche.ecarter(entier, metiers[:1], metiers[:1], lu)
+    assert len(garde["fiches"]) == 40
+    assert sum(int(fiche["url"]) % 20 == 0 for fiche in garde["fiches"]) == 20
+    notes = recherche.survoler(entier, metiers[:1], metiers[:1], lu)
+    assert np.allclose(recherche.survoler(garde, metiers[:1], metiers[:1], lu), [notes[int(fiche["url"])] for fiche in garde["fiches"]])
+
+
+def test_la_meme_annonce_sous_un_autre_nom_est_un_double():
+    autre = OFFRE | {"entreprise": "Cabinet sans rapport"}
+    assert tri.est_double(autre, [OFFRE])
+    assert not tri.est_double(autre | {"description": "Un tout autre poste, avec des missions différentes."}, [OFFRE])
+
+
+def test_un_reveil_du_modele_prepare_plusieurs_textes(site):
+    personne, stockage = ajouter(site), site.app.state.stockage
+    contenu = stockage.lire("personnes", personne["cle"], "contenu")
+    offre, analyse = contenu["offres"][0], next(iter(contenu["analyses"].values())) | {"redige": False}
+    offres = [offre | {"id": f"{rang}" * 64} for rang in range(3)]
+    valeur = contenu | {"offres": offres, "analyses": {copie["id"][:8]: analyse for copie in offres}}
+    stockage.ecrire("personnes", personne["cle"], "contenu", valeur=valeur)
+    notes.poser_note(stockage, personne["cle"], "suivi", {offres[2]["id"]: "ecarte"})
+    site.post(f"/api/moi/offres/{offres[1]['id']}/texte", headers=entrer(personne))
+    analyses = site.get("/api/moi", headers=entrer(personne)).json()["contenu"]["analyses"]
+    assert [analyses[copie["id"][:8]]["redige"] for copie in offres] == [True, True, False]
 
 
 def test_un_releve_tronque_ne_vide_pas_le_fonds(tmp_path, monkeypatch):

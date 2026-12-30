@@ -1,13 +1,16 @@
 """Déploiement Modal : `modal deploy plateforme.py`. Le modèle interne se déploie à part avec `modele.py`."""
 
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import modal
 
 DONNEES = "/donnees"
+PARIS = ZoneInfo("Europe/Paris")
 PASSAGE = 55 * 60
-RETARD = 500
+RETARD, MATIN = 4_000, 7
 SENS = "ibm-granite/granite-embedding-97m-multilingual-r2"
 FICHIERS = ["tokenizer.json", "onnx/model.onnx"]
 MCP = "mcp==2.4.1"
@@ -68,7 +71,7 @@ def moteur(stockage):
     return par_api(ia) if ia["moteur"] == "api" else interne()
 
 
-@app.function(image=calcul, cpu=8, memory=(2048, 8192), timeout=1800, max_containers=8, scaledown_window=10, **commun)
+@app.function(image=calcul, cpu=(1, 8), memory=(2048, 8192), timeout=1800, max_containers=8, scaledown_window=10, **commun)
 def preparer(cle, annonce=None):
     from serveur.preparation import preparer as derouler
     from serveur.reglages import lire_ia
@@ -203,7 +206,8 @@ def poursuivre_collecte():
     cles = sorted(set(actives(stockage)[0]) - SANS_FICHE)
     for cle in cles:
         lire_annonces.spawn(cle)
-    if en_retard(stockage, cles) >= RETARD:
+    retard = en_retard(stockage, cles)
+    if retard >= RETARD or retard and datetime.now(PARIS).hour == MATIN:
         indexer.spawn(cles)
 
 

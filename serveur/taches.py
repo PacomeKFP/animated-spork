@@ -29,8 +29,12 @@ def commencer(stockage, cle, court):
     return True
 
 
-def terminer(stockage, cle, court, textes=None):
+def terminer(stockage, cle, demandee, textes):
+    """Range les textes écrits, celui de l'offre demandée et ceux préparés d'avance. Rien si l'espace a été supprimé entre-temps."""
     stockage.actualiser()
-    actuel = stockage.lire("personnes", cle, "textes", court)
-    if actuel:
-        stockage.ecrire("personnes", cle, "textes", court, valeur=actuel | ({"etape": "fait", "textes": textes} if textes else {"etape": "echec"}))
+    demande = stockage.lire("personnes", cle, "textes", demandee)
+    if not demande:
+        return
+    for court, texte in ({demandee: None} | textes).items():
+        fin = {"etape": "fait", "textes": texte} if texte else {"etape": "echec"}
+        stockage.ecrire("personnes", cle, "textes", court, valeur=demande | fin)

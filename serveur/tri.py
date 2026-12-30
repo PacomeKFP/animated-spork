@@ -63,10 +63,16 @@ def meme_societe(une, autre):
     return une.startswith(autre) or autre.startswith(une)
 
 
+def partage(une, autre):
+    """Part des mots communs à deux textes."""
+    mots, autres = reduire(une), reduire(autre)
+    return len(mots & autres) / max(len(mots), len(autres), 1)
+
+
 def est_double(offre, connues):
-    mots = reduire(offre["titre"])
-    memes = (reduire(autre["titre"]) for autre in connues if meme_societe(offre["entreprise"], autre["entreprise"]))
-    return any(len(mots & autres) >= 0.7 * max(len(mots), len(autres), 1) for autres in memes)
+    """Même intitulé, chez le même employeur ou avec le même texte publié sous un autre nom."""
+    semblables = [autre for autre in connues if partage(offre["titre"], autre["titre"]) >= 0.7]
+    return any(meme_societe(offre["entreprise"], autre["entreprise"]) or partage(offre["description"], autre["description"]) >= 0.8 for autre in semblables)
 
 
 def classer(offres, recherche, vises, connues):

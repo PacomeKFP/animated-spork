@@ -19,6 +19,7 @@ from serveur.tri import classer, deviner_mots, filtrer, panacher
 
 LOT = 12
 PRETRI = 700
+AVANCE = 7
 
 
 class Preparation(Espace):
@@ -52,7 +53,8 @@ class Preparation(Espace):
             directes = equipe.submit(interroger, self.fonctions, recherche)
             completes = self.fouiller(maximum * 4 // 5)
             self.montrer(completes, maximum, etape)
-            proches = [presenter(ligne) for ligne in filtrer(self.catalogue, recherche, PRETRI) if ligne["url"] not in self.indexees]
+            inconnues = (ligne for ligne in self.catalogue if ligne["url"] not in self.indexees)
+            proches = [presenter(ligne) for ligne in filtrer(inconnues, recherche, PRETRI)]
             self.lues = len(self.catalogue) + len(directes.result())
         classees = classer(proches + directes.result(), recherche, self.vises(), self.contenu["offres"])
         self.lire_offres(lire_annonces(panacher(classees, maximum - len(completes))), maximum, etape)
@@ -89,11 +91,13 @@ def preparer(stockage, cle, generer, maximum, collee=None):
 
 
 def rediger_une(stockage, cle, generer, identifiant):
+    """Réveiller le modèle coûte plus que d'écrire : il prépare en même temps les textes des offres les plus proches."""
     stockage.actualiser()
-    court, textes = identifiant[:8], {}
+    textes = {}
     try:
         espace = Espace(stockage, cle, generer, 0)
-        offres = [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant]
-        textes = rediger(generer, offres, espace.texte, espace.contenu, espace.principal())
+        demandee = [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant]
+        offres = {offre["id"]: offre for offre in demandee + espace.en_attente(AVANCE)}
+        textes = rediger(generer, list(offres.values()), espace.texte, espace.contenu, espace.principal())
     finally:
-        terminer(stockage, cle, court, textes.get(court))
+        terminer(stockage, cle, identifiant[:8], textes)
