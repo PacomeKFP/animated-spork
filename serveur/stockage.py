@@ -7,7 +7,8 @@ import threading
 import time
 from pathlib import Path
 
-ESSAIS = 4
+ESSAIS = 6
+PAUSE = 0.2
 CLE_VALIDE = re.compile(r"[\w-]{1,80}")
 
 
@@ -35,7 +36,7 @@ class Stockage:
                 except (json.JSONDecodeError, OSError):
                     if essai == ESSAIS - 1:
                         raise
-                    time.sleep(0.2)
+                    time.sleep(PAUSE * (essai + 1))
                     self.recharger()
 
     def ecrire(self, *morceaux, valeur):
