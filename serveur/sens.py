@@ -1,6 +1,6 @@
 """Proximité de sens entre des textes courts, calculée sur processeur."""
 
-from functools import cache
+from functools import cache, lru_cache
 from hashlib import sha256
 from pathlib import Path
 
@@ -60,6 +60,12 @@ def calculer(textes):
 def encoder(textes):
     vecteurs = calculer(textes) - moyenne()
     return vecteurs / np.maximum(np.linalg.norm(vecteurs, axis=1, keepdims=True), 1e-9)
+
+
+@lru_cache(64)
+def retenir(*textes):
+    """Vecteurs des textes du CV, demandés à chaque lot d'offres."""
+    return encoder(list(textes))
 
 
 def comparer(textes, references):

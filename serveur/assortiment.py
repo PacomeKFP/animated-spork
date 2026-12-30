@@ -2,7 +2,7 @@
 
 from serveur.intitules import alleger, intituler
 from serveur.lecture import relever
-from serveur.sens import encoder
+from serveur.sens import encoder, retenir
 from serveur.textes import raccourcir
 
 
@@ -46,8 +46,8 @@ def assortir(contenu, offres):
         return
     lignes, familles = aplatir(cv), list(cv["familles"])
     demandes = encoder([f"{offre['titre']}. {', '.join(relever(offre['description']))}" for offre in offres])
-    metiers = demandes @ encoder([cv["familles"][nom]["nom"] for nom in familles]).T
-    savoirs = demandes @ encoder([f"{savoir['titre']} : {savoir['texte']}" for savoir in cv["competences"].values()]).T
-    faits = demandes @ encoder([ligne for _, _, ligne in lignes] or ["vide"]).T
+    metiers = demandes @ retenir(*[cv["familles"][nom]["nom"] for nom in familles]).T
+    savoirs = demandes @ retenir(*[f"{savoir['titre']} : {savoir['texte']}" for savoir in cv["competences"].values()]).T
+    faits = demandes @ retenir(*[ligne for _, _, ligne in lignes] or ["vide"]).T
     for rang, offre in enumerate(offres):
         adapter(offre, contenu, lignes, familles[int(metiers[rang].argmax())], savoirs[rang], faits[rang])

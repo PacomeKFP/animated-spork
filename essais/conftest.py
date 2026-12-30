@@ -9,7 +9,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
-from serveur import annonces, api, apparence, assortiment, notation, preparation, recherche, sens, tri
+from serveur import annonces, api, apparence, assortiment, notation, preparation, sens, tri
 from serveur.stockage import Stockage
 from serveur.textes import simplifier
 
@@ -75,7 +75,8 @@ def site(tmp_path, monkeypatch):
     monkeypatch.setenv("CLE_COFFRE", Fernet.generate_key().decode())
     monkeypatch.setattr(preparation, "interroger", lambda fonctions, recherche: [annonces.annonce(**OFFRE)])
     monkeypatch.setattr(tri, "comparer", lambda textes, references: encoder(textes) @ encoder(references).T)
-    for module in (sens, notation, recherche, assortiment):
+    monkeypatch.setattr(preparation, "moyenne", lambda: 0)
+    for module in (sens, notation, assortiment):
         monkeypatch.setattr(module, "encoder", encoder)
     pages = tmp_path / "pages"
     (pages / "assets").mkdir(parents=True)

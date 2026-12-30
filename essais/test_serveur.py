@@ -199,7 +199,7 @@ def test_la_recherche_lit_le_contenu_des_annonces_publiees(tmp_path, monkeypatch
     monkeypatch.setattr(
         collecte, "completer", lambda offre: completer(offre) | ({"description": "Entretien des espaces verts. " * 12} if "vague" in offre["url"] else {})
     )
-    for module in (notation, recherche):
+    for module in (sens, notation):
         monkeypatch.setattr(module, "encoder", encoder)
     depot, lu = Stockage(tmp_path), {"passages": [OFFRE["description"][:200]], "notions": {"Excel": 1}}
 

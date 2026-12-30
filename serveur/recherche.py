@@ -4,7 +4,7 @@ import numpy as np
 
 from serveur.criteres import couvrir, noter_missions, noter_notions
 from serveur.index import FINESSE, charger, ouvrir_annonces
-from serveur.sens import encoder
+from serveur.sens import retenir
 
 FINALISTES = 300
 
@@ -35,7 +35,7 @@ def survoler(index, connus, voulus, lu):
 
 def fouiller(racine, cles, contrats, lu, vises):
     """Meilleures annonces de tous les sites, avec leur note rapide et leurs vecteurs déjà calculés."""
-    passages, voulus, trouvees, vues = encoder(lu["passages"]), encoder(vises or lu["passages"]), [], set()
+    passages, voulus, trouvees, vues = retenir(*lu["passages"]), retenir(*(vises or lu["passages"])), [], set()
     for cle in cles:
         for nature in contrats:
             index = charger(racine, cle, nature)

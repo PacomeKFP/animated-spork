@@ -11,6 +11,7 @@ from serveur.fiches import interroger, lire_annonces, presenter
 from serveur.plateformes import actives
 from serveur.recherche import fouiller
 from serveur.redaction import rediger
+from serveur.sens import moyenne
 from serveur.suivi import securiser
 from serveur.taches import terminer
 from serveur.textes import contient
@@ -24,10 +25,12 @@ class Preparation(Espace):
     def lire_cv(self):
         self.suivre("lecture", "Coordonnées, compétences et langues")
         self.catalogues, self.fonctions = actives(self.stockage)
-        self.catalogue = list(catalogue.lire(self.stockage.racine / "catalogue", self.catalogues))
-        if not self.contenu:
-            mots = deviner_mots(self.lu["notions"], self.fiche["objectif"], [ligne["titre"] for ligne in self.catalogue]) if self.catalogue else []
-            self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10])
+        with ThreadPoolExecutor(1) as equipe:
+            equipe.submit(moyenne)
+            self.catalogue = list(catalogue.lire(self.stockage.racine / "catalogue", self.catalogues))
+            if not self.contenu:
+                mots = deviner_mots(self.lu["notions"], self.fiche["objectif"], [ligne["titre"] for ligne in self.catalogue]) if self.catalogue else []
+                self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10])
 
     def fouiller(self, maximum):
         """Annonces déjà lues en entier, classées sur leur contenu et sur les métiers visés."""
@@ -47,7 +50,7 @@ class Preparation(Espace):
         with ThreadPoolExecutor(1) as equipe:
             directes = equipe.submit(interroger, self.fonctions, recherche)
             completes = self.fouiller(maximum * 4 // 5)
-            self.lire_offres(completes, maximum, etape)
+            self.montrer(completes, maximum, etape)
             proches = [presenter(ligne) for ligne in filtrer(self.catalogue, recherche, PRETRI) if ligne["url"] not in self.indexees]
             self.lues = len(self.catalogue) + len(directes.result())
         classees = classer(proches + directes.result(), recherche, self.vises(), self.contenu["offres"])
@@ -55,9 +58,12 @@ class Preparation(Espace):
 
     def lire_offres(self, offres, total, etape):
         for lot in batched(offres, LOT):
-            self.ajouter(self.retenir(lot))
-            self.faites = min(total, self.faites + len(lot))
-            self.suivre(etape, f"{len(self.contenu['offres'])} offres comparées à ton CV", self.faites, total)
+            self.montrer(self.retenir(lot), total, etape)
+
+    def montrer(self, offres, total, etape):
+        self.ajouter(offres)
+        self.faites = min(total, self.faites + len(offres))
+        self.suivre(etape, f"{len(self.contenu['offres'])} offres comparées à ton CV", self.faites, total)
 
     def derouler(self, collee):
         self.lire_cv()

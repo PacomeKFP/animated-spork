@@ -7,7 +7,7 @@ import numpy as np
 from serveur.annonces import contrat_de
 from serveur.criteres import couvrir, noter_anglais, noter_etudes, noter_lieu, noter_missions, noter_notions
 from serveur.lecture import relever
-from serveur.sens import encoder
+from serveur.sens import encoder, retenir
 from serveur.textes import simplifier
 
 PHRASES = 30
@@ -85,5 +85,5 @@ def noter_toutes(offres, lu, vises, contrats, prets=None):
     prets = prets or {}
     restantes = [offre for offre in offres if offre["id"] not in prets]
     vecteurs = prets | dict(zip([offre["id"] for offre in restantes], vectoriser(restantes) if restantes else [], strict=True))
-    connus, voulus = encoder(lu["passages"]), encoder(vises or lu["passages"])
+    connus, voulus = retenir(*lu["passages"]), retenir(*(vises or lu["passages"]))
     return {offre["id"][:8]: noter(offre, lu, mesurer(vecteurs[offre["id"]], connus, voulus), contrats) for offre in offres}
