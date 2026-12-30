@@ -35,18 +35,18 @@ export function Champ({ nom, valeur, changer, aide, invite, type = "text" }: Pro
   );
 }
 
-export function Texte({ nom, valeur, changer, aide, invite }: Omit<PropsChamp, "type">) {
+export function Texte({ nom, valeur, changer, aide, invite, grand }: Omit<PropsChamp, "type"> & { grand?: boolean }) {
   const id = useId();
   return (
     <Libelle nom={nom} aide={aide} pour={id}>
       <textarea
         id={id}
         value={valeur}
-        rows={2}
+        rows={grand ? 6 : 2}
         spellCheck
         placeholder={invite}
         onChange={({ target }) => changer(target.value)}
-        className={cn(CADRE, "field-sizing-content max-h-80 resize-none py-2.5 leading-relaxed")}
+        className={cn(CADRE, "field-sizing-content max-h-96 resize-none py-2.5 leading-relaxed", grand && "min-h-36")}
       />
     </Libelle>
   );
