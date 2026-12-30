@@ -64,7 +64,7 @@ class Preparation(Espace):
     def montrer(self, offres, total, etape):
         self.ajouter(offres)
         self.faites = min(total, self.faites + len(offres))
-        self.suivre(etape, f"{len(self.contenu['offres'])} offres comparées à ton CV", self.faites, total)
+        self.suivre(etape, f"{len(self.contenu['offres'])} offres comparées à ton {'parcours' if self.fiche['sans_cv'] else 'CV'}", self.faites, total)
 
     def derouler(self, collee):
         self.lire_cv()

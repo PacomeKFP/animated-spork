@@ -18,6 +18,12 @@ LECTURE = f"""Tu recopies un CV dans une structure, sans rien perdre ni ajouter.
 - competences : 5 à 12 groupes ; titre court, texte : les outils et méthodes du CV séparés par des virgules, sans verbe ni niveau.
 - atouts : seulement les qualités écrites mot pour mot dans le CV ; vide s'il n'y en a pas."""
 
+ORAL = """
+Ce CV est raconté à l'oral ou au fil de l'écriture : range-le comme un CV écrit.
+- lignes : une phrase nominale par réalisation, sans « je », avec tous ses chiffres. « Je faisais le suivi budgétaire de quatre agences »
+  devient « Suivi budgétaire de quatre agences ».
+- dates : au format « 09/2025 – 08/2026 » ou « 2024 », seulement ce qui est dit."""
+
 ORIENTATION = f"""Tu es conseiller en recrutement. À partir d'un CV et d'un objectif, tu prépares la recherche d'offres.
 {STYLE}
 - quete : la recherche en une ligne de moins de 70 caractères.

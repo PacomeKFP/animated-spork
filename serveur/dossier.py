@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 from serveur.annonces import CONTRATS
-from serveur.consignes import LECTURE, ORIENTATION, PROFILS
+from serveur.consignes import LECTURE, ORAL, ORIENTATION, PROFILS
 from serveur.lieux import nommer
 from serveur.moteur import repondre_un
 from serveur.schemas import CvLu, Orientation, Profils
@@ -51,7 +51,7 @@ def presenter(texte, fiche):
 def constituer(generer, texte, fiche, lu):
     source = presenter(texte, fiche)
     with ThreadPoolExecutor(2) as equipe:
-        lecture = equipe.submit(repondre_un, generer, LECTURE, source, CvLu)
+        lecture = equipe.submit(repondre_un, generer, LECTURE + (ORAL if fiche["sans_cv"] else ""), source, CvLu)
         orientation = equipe.submit(repondre_un, generer, ORIENTATION, source, Orientation).result()
         recu = lecture.result()
     nom = fiche["nom"] if fiche["sans_cv"] else recu.identite.nom or fiche["nom"]
