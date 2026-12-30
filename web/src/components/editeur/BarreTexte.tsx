@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { RemoveFormatting, Superscript } from "lucide-react";
+import { List, RemoveFormatting, Superscript } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { Alignements, Bouton, Styles } from "@/components/editeur/Boutons";
 import LienTexte from "@/components/editeur/LienTexte";
@@ -92,7 +92,7 @@ const reglageDe = (cv: CvDocument, visee: Visee | null) => (visee ? lireReglage(
 export default function BarreTexte({ page, edition: { cv, modifier } }: { page: RefObject<HTMLElement | null>; edition: Edition }) {
   const visee = useVisee(page, cv);
   const [partout, etendre] = useState(false);
-  const { appliquer, surTexte, revenir } = useMiseEnForme(page, visee, modifier);
+  const { appliquer, surTexte, revenir, basculer } = useMiseEnForme(page, visee, modifier);
   const etat = visee?.etat ?? {};
   const regler = (morceau: Lettre) => appliquer(morceau, partout && !!visee && REPETES.includes(visee.role));
   useRaccourcis(page, (nom) => regler({ [nom]: !etat[nom] }));
@@ -104,6 +104,11 @@ export default function BarreTexte({ page, edition: { cv, modifier } }: { page: 
       <Styles etat={etat} regler={regler} />
       <Trait />
       <Alignements etat={etat} regler={regler} />
+      {visee?.role === "puces" && (
+        <Bouton nom="Puce devant la ligne" agir={basculer}>
+          <List />
+        </Bouton>
+      )}
       <Paragraphe lettre={reglageDe(cv, visee)} interligne={etat.interligne ?? 1.4} regler={regler} />
       <Trait />
       <Passage surTexte={surTexte} nettoyer={nettoyer} />

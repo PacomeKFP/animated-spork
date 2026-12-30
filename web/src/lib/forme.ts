@@ -6,13 +6,13 @@ import { analyser, assembler, MARQUES, type Marque, type Marques } from "@/lib/r
 export type Cible = { champ: string; role: Role; cote: boolean; debut: number; fin: number };
 type Champ = { objet: { reglages?: Reglages }; nom: string; role: Role; cote: boolean; reecrire?: (changer: (texte: string) => string) => void };
 
-const ROLES_ELEMENT = { titre: "intitule", dates: "dates", lieu: "lieu" } as const;
+const ROLES_ELEMENT = { titre: "intitule", dates: "dates", lieu: "lieu", droite: "dates" } as const;
 const NOMS_ENTETE = ["titre", "nom", "disponibilite"] as const;
 
 function champsElement(element: Element, prefixe: string, puces: boolean, cote: boolean): [string, Champ][] {
   const simples = (Object.keys(ROLES_ELEMENT) as (keyof typeof ROLES_ELEMENT)[]).map((nom): [string, Champ] => {
     const reecrire = (changer: (texte: string) => string) => {
-      element[nom] = changer(element[nom]);
+      if (element[nom]) element[nom] = changer(element[nom]);
     };
     return [`${prefixe}.${nom}`, { objet: element, nom, role: ROLES_ELEMENT[nom], cote, reecrire }];
   });
@@ -62,7 +62,8 @@ export const regler = (champ: string, morceau: Lettre): Recette =>
     const trouve = recenser(cv).get(champ);
     if (!trouve) return;
     const { objet, nom, reecrire } = trouve;
-    objet.reglages = { ...objet.reglages, [nom]: { ...objet.reglages?.[nom], ...morceau } };
+    const noms = nom === "lignes" && objet.reglages?.nues ? [nom, "nues"] : [nom];
+    objet.reglages = { ...objet.reglages, ...Object.fromEntries(noms.map((cle) => [cle, { ...objet.reglages?.[cle], ...morceau }])) };
     reecrire?.(uniformiser(morceau));
   };
 

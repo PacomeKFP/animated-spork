@@ -86,6 +86,27 @@ function surPassageChoisi(page: HTMLElement | null, visee: Visee | null, changer
   return true;
 }
 
+/** Lignes d'une liste touchées par la sélection. */
+function lignesChoisies(zone: HTMLElement, { debut, fin }: Bornes) {
+  let rang = 0;
+  return [...zone.children].filter((ligne): ligne is HTMLElement => {
+    const [de, a] = [rang, rang + (ligne.textContent?.length ?? 0)];
+    rang = a;
+    return ligne instanceof HTMLElement && de <= fin && a >= debut;
+  });
+}
+
+/** Retire la puce des lignes choisies, ou la remet quand aucune n'en a. */
+function basculerPuces(page: HTMLElement | null, visee: Visee | null) {
+  const zone = visee && trouver(page, visee.champ);
+  if (!visee || zone?.tagName !== "UL") return;
+  const lignes = lignesChoisies(zone, visee);
+  const nues = lignes.every((ligne) => ligne.hasAttribute("data-nue"));
+  for (const ligne of lignes) ligne.toggleAttribute("data-nue", !nues);
+  viser(visee);
+  valider(zone);
+}
+
 export function useMiseEnForme(page: RefObject<HTMLElement | null>, visee: Visee | null, modifier: Modifier) {
   const surTexte = (changer: (marques: Marques) => Marques) => surPassageChoisi(page.current, visee, changer);
   const appliquer = (morceau: Lettre, partout = false) => {
@@ -100,5 +121,5 @@ export function useMiseEnForme(page: RefObject<HTMLElement | null>, visee: Visee
     zone?.focus();
     if (zone) choisir(zone, visee);
   };
-  return { appliquer, surTexte, revenir };
+  return { appliquer, surTexte, revenir, basculer: () => basculerPuces(page.current, visee) };
 }

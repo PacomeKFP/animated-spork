@@ -19,7 +19,7 @@ const PLACES = {
   large: "Bande sur toute la page",
   libre: "Zone libre, à glisser sur la page",
 };
-const COLONNES = { "1": "Une colonne", "2": "Deux colonnes", "3": "Trois colonnes" };
+const COLONNES = { "0": "Une seule ligne", "1": "Une colonne", "2": "Deux colonnes", "3": "Trois colonnes" };
 
 function Encadrement({ cadre, changer }: { cadre: Cadre; changer: (cadre: Cadre) => void }) {
   return (
