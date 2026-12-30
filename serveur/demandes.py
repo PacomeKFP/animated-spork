@@ -82,6 +82,10 @@ class Fait(BaseModel):
     valeur: str = Field(min_length=1, max_length=1_000)
 
 
+class Reponse(BaseModel):
+    reponse: str = Field(min_length=1, max_length=1_000)
+
+
 class Ia(BaseModel):
     moteur: Literal["interne", "api"]
     adresse: str = ""

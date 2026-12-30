@@ -1,10 +1,11 @@
-"""Chiffrement des clés d'API et vérification des jetons."""
+"""Chiffrement des clés d'API, liens temporaires et vérification des jetons."""
 
 import hmac
+import json
 import os
 import secrets
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 
 def coffre():
@@ -17,6 +18,18 @@ def chiffrer(texte):
 
 def dechiffrer(texte):
     return coffre().decrypt(texte.encode()).decode() if texte else ""
+
+
+def sceller(valeur):
+    """Valeur cachée dans un lien, illisible et infalsifiable."""
+    return chiffrer(json.dumps(valeur))
+
+
+def desceller(jeton, duree):
+    try:
+        return json.loads(coffre().decrypt(jeton.encode(), ttl=duree))
+    except InvalidToken:
+        return None
 
 
 def est_admin(jeton):

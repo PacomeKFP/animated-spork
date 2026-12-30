@@ -6,10 +6,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 
-from serveur import personnes, recits, rythme
+from serveur import cles, personnes, questions, recits, rythme
 from serveur.acces import Autorise, Donnees, Moi
 from serveur.consignes import THEME
-from serveur.demandes import Fait, Image, Note, Recit
+from serveur.demandes import Fait, Image, Note, Recit, Reponse
 from serveur.depot import CvDepose
 from serveur.moteur import decrire_image
 
@@ -18,8 +18,8 @@ routes = APIRouter(prefix="/api")
 
 
 @routes.get("/moi")
-def lire(cle: Moi, stockage: Donnees):
-    return personnes.espace(stockage, cle)
+def lire(cle: Moi, stockage: Donnees, requete: Request):
+    return personnes.espace(stockage, cle) | {"adresse_agent": f"{requete.app.state.agent}/mcp"}
 
 
 @routes.put("/moi/notes/{nom}")
@@ -77,6 +77,27 @@ def corriger(identifiant: str, faits: list[Fait], cle: Moi, stockage: Donnees):
 @routes.delete("/moi/recits/{identifiant}")
 def oublier(identifiant: str, cle: Moi, stockage: Donnees):
     stockage.supprimer("personnes", cle, "recits", identifiant)
+
+
+@routes.post("/moi/agent")
+def brancher(cle: Moi, stockage: Donnees):
+    return cles.creer(stockage, cle)
+
+
+@routes.delete("/moi/agent")
+def debrancher(cle: Moi, stockage: Donnees):
+    cles.retirer(stockage, cle)
+
+
+@routes.put("/moi/questions/{identifiant}")
+def repondre(identifiant: str, reponse: Reponse, cle: Moi, stockage: Donnees):
+    if not questions.repondre(stockage, cle, identifiant, reponse.reponse.strip()):
+        raise HTTPException(404, "Cette question n'existe plus.")
+
+
+@routes.delete("/moi/questions/{identifiant}")
+def ignorer(identifiant: str, cle: Moi, stockage: Donnees):
+    questions.oublier(stockage, cle, identifiant)
 
 
 @routes.post("/dictee", dependencies=[Autorise])

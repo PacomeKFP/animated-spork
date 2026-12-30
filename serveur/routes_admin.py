@@ -1,10 +1,11 @@
 """Routes de l'administrateur."""
 
+import json
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
 
-from serveur import personnes, plateformes, principal, reglages, rythme
+from serveur import formulaires, personnes, plateformes, principal, reglages, rythme
 from serveur.acces import Donnees, Existante, admin
 from serveur.demandes import Annonce, Document
 from serveur.depot import CvDepose
@@ -23,7 +24,14 @@ def tableau(stockage: Donnees):
         "ia": reglages.montrer_ia(stockage),
         "themes": themes,
         "rythme": rythme.lire_rythme(stockage),
+        "formulaires": formulaires.compter(stockage),
     }
+
+
+@routes.get("/formulaires")
+def exporter(stockage: Donnees):
+    """Une page de candidature par ligne, prête pour l'apprentissage."""
+    return Response("\n".join(json.dumps(page, ensure_ascii=False) for page in formulaires.exporter(stockage)), media_type="application/x-ndjson")
 
 
 @routes.post("/personnes")

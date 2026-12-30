@@ -1,5 +1,6 @@
 """CV principal d'une personne : tous les CV de ses offres partent de lui."""
 
+import json
 import secrets
 import time
 
@@ -10,12 +11,21 @@ PRINCIPAL = "cv-base"
 RANGES = "mes-cv"
 
 
-def ranger_cv(stockage, cle, document, nom):
-    """Range un CV dans « Mes CV »."""
-    note = f"cv-libre-{secrets.token_hex(4)}"
+def ranger_cv(stockage, cle, document, nom, marque=""):
+    """Range un CV dans « Mes CV » ; la même marque remplace le précédent."""
+    note = f"cv-libre-{marque or secrets.token_hex(4)}"
+    autres = [range for range in lire_note(stockage, cle, RANGES) or [] if range["cle"] != note]
     poser_note(stockage, cle, note, document)
-    poser_note(stockage, cle, RANGES, [*(lire_note(stockage, cle, RANGES) or []), {"cle": note, "nom": nom, "date": int(time.time() * 1000)}])
+    poser_note(stockage, cle, RANGES, [*autres, {"cle": note, "nom": nom, "date": int(time.time() * 1000)}])
     return note
+
+
+def confier(stockage, cle, note, document, nom):
+    """Écrit la version d'un agent. Celle que la personne avait retouchée reste dans « Mes CV »."""
+    actuelle = stockage.lire("personnes", cle, "notes", note, defaut={"json": "null"})
+    if not actuelle.get("agent") and (retouche := json.loads(actuelle["json"])):
+        ranger_cv(stockage, cle, retouche, nom, note.removeprefix("cv-")[:8])
+    poser_note(stockage, cle, note, document, agent=True)
 
 
 def installer(stockage, cle, document):

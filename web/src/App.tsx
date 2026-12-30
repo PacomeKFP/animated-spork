@@ -1,4 +1,5 @@
 import { useState } from "react";
+import MonAgent from "@/components/agent/MonAgent";
 import MesCv from "@/components/moncv/MesCv";
 import Barre, { type Page } from "@/components/offres/Barre";
 import Offres from "@/components/offres/Offres";
@@ -31,6 +32,7 @@ export default function App({ profil, etat }: { profil: Profil; etat: Etat }) {
       <Barre profil={profil} recherche={recherche} suivi={suivi} page={page} aller={aller} modifier={filtrer} />
       {page === "cv" && <MesCv profil={profil} ouvrirOffre={ouvrirOffre} />}
       {page === "parcours" && <MonParcours profil={profil} etat={etat} />}
+      {page === "agent" && <MonAgent profil={profil} ouvrirOffre={ouvrirOffre} />}
       {page === "offres" && <Offres profil={profil} etat={etat} suivi={suivi} noter={noter} {...choix} />}
     </div>
   );

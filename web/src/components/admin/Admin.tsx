@@ -1,6 +1,7 @@
 import { Bot, Globe, Palette, Users } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { type FormEvent, type ReactNode, useState } from "react";
+import Formulaires from "@/components/admin/Formulaires";
 import Ia from "@/components/admin/Ia";
 import Personnes from "@/components/admin/Personnes";
 import Plateformes from "@/components/admin/Plateformes";
@@ -54,7 +55,12 @@ function Navigation({ page, choisir }: { page: Page; choisir: (page: Page) => vo
 
 const VUES: Record<Page, (props: { tableau: Tableau; recharger: () => Promise<void> }) => ReactNode> = {
   personnes: ({ tableau, recharger }) => <Personnes personnes={tableau.personnes} rythme={tableau.rythme} recharger={recharger} />,
-  plateformes: ({ tableau, recharger }) => <Plateformes plateformes={tableau.plateformes} recharger={recharger} />,
+  plateformes: ({ tableau, recharger }) => (
+    <>
+      <Plateformes plateformes={tableau.plateformes} recharger={recharger} />
+      <Formulaires comptes={tableau.formulaires} />
+    </>
+  ),
   themes: ({ tableau, recharger }) => <Themes themes={tableau.themes} recharger={recharger} />,
   ia: ({ tableau, recharger }) => <Ia initiale={tableau.ia} recharger={recharger} />,
 };

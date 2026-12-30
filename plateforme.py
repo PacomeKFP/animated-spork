@@ -10,6 +10,8 @@ PASSAGE = 55 * 60
 RETARD = 500
 SENS = "ibm-granite/granite-embedding-97m-multilingual-r2"
 FICHIERS = ["tokenizer.json", "onnx/model.onnx"]
+MCP = "mcp==2.4.1"
+CHROMIUM = "playwright install --with-deps --only-shell chromium"
 PAQUETS = ["fastapi==0.170.3", "python-multipart==0.0.37", "pypdf==7.4.2", "httpx==0.29.0", "cryptography==51.0.1"]
 
 app = modal.App("candidatures")
@@ -46,6 +48,9 @@ calcul, calcul_gpu = avec_sens("onnxruntime"), avec_sens("onnxruntime-gpu[cuda,c
 voix = ajouter_serveur(
     modal.Image.debian_slim(python_version="3.13").uv_pip_install("onnx-asr[hub]==0.13.*", "onnxruntime", "numpy", "av").run_function(installer_voix)
 )
+chrome = ajouter_serveur(
+    modal.Image.debian_slim(python_version="3.13").uv_pip_install("playwright==1.66.*", "pypdfium2", "pillow").run_commands(CHROMIUM)
+).add_local_dir("web/dist", "/pages")
 commun = {"volumes": {DONNEES: volume}, "secrets": [secret]}
 
 
@@ -109,6 +114,27 @@ class Dictee:
         from serveur.voix import transcrire
 
         return transcrire(self.modele, octets)
+
+
+@app.function(image=chrome, cpu=1, memory=1024, timeout=120, max_containers=3, scaledown_window=30)
+def imprimer(document):
+    from serveur.navigateur import imprimer as derouler
+
+    return derouler(document, "/pages")
+
+
+@app.function(image=chrome, cpu=1, memory=1024, timeout=120, max_containers=2, scaledown_window=5)
+def observer(adresse):
+    from serveur.navigateur import photographier as derouler
+
+    return derouler(adresse)
+
+
+@app.function(image=ajouter_serveur(base), cpu=0.125, memory=256, timeout=300, max_containers=2, scaledown_window=5, **commun)
+def photographier(dossier, cle, adresse):
+    """Le navigateur qui ouvre la page inconnue n'a accès à aucune donnée : l'image est rangée ici."""
+    if photo := observer.remote(adresse):
+        ouvrir().ecrire("photos", dossier, cle, valeur=photo)
 
 
 @app.function(image=calcul, timeout=1800, scaledown_window=5, **commun)
@@ -181,6 +207,15 @@ def poursuivre_collecte():
         indexer.spawn(cles)
 
 
+@app.function(image=ajouter_serveur(base.uv_pip_install(MCP)), max_containers=1, scaledown_window=60, **commun)
+@modal.concurrent(max_inputs=20)
+@modal.asgi_app(label="candidatures-agent")
+def agent():
+    from serveur.agent.porte import creer
+
+    return creer(ouvrir(), agent.get_web_url(), imprimer=imprimer.remote, photographier=photographier.spawn, lancer=preparer.spawn)
+
+
 @app.function(image=site, max_containers=1, scaledown_window=120, **commun)
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app(label="candidatures")
@@ -188,4 +223,5 @@ def web():
     from serveur.api import creer
 
     travaux = {"lancer": preparer, "rediger": rediger, "ranger": ranger, "collecter": actualiser_catalogue}
-    return creer(ouvrir(), "/pages", moteur, transcrire=Dictee().transcrire.remote, **{nom: travail.spawn for nom, travail in travaux.items()})
+    travaux = {nom: travail.spawn for nom, travail in travaux.items()} | {"transcrire": Dictee().transcrire.remote}
+    return creer(ouvrir(), "/pages", moteur, agent=agent.get_web_url(), **travaux)

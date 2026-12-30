@@ -14,7 +14,8 @@ export async function appeler<T = void>(chemin: string, method = "GET", contenu?
   if (contenu && !fichier) headers["Content-Type"] = "application/json";
   const reponse = await fetch(chemin, { method, headers, body: fichier ? contenu : JSON.stringify(contenu) });
   if (!reponse.ok) throw new Error(await expliquer(reponse));
-  return reponse.json();
+  const json = reponse.headers.get("Content-Type")?.startsWith("application/json");
+  return (json ? reponse.json() : reponse.blob()) as Promise<T>;
 }
 
 type Lecteur = () => void | Promise<void>;

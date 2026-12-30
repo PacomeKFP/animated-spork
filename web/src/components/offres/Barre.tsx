@@ -1,10 +1,10 @@
-import { Bookmark, CheckCircle2, CircleSlash, Compass, FileText, Layers, type LucideIcon, NotebookPen, PenLine } from "lucide-react";
+import { Bookmark, Bot, CheckCircle2, CircleSlash, Compass, FileText, Layers, type LucideIcon, NotebookPen, PenLine } from "lucide-react";
 import Lateral, { Entree, Groupe } from "@/components/Lateral";
 import type { Profil } from "@/lib/donnees";
 import type { Recherche } from "@/lib/filtres";
 import { STATUTS, type Statut, type Suivi } from "@/lib/suivi";
 
-export type Page = "offres" | "cv" | "parcours";
+export type Page = "offres" | "cv" | "parcours" | "agent";
 type Props = { profil: Profil; recherche: Recherche; suivi: Suivi; page: Page; aller: (page: Page) => void; modifier: (morceau: Partial<Recherche>) => void };
 
 const ICONES: Record<Statut, LucideIcon> = { etudier: Compass, preparer: PenLine, postule: CheckCircle2, ecarte: CircleSlash };
@@ -48,11 +48,13 @@ function Metiers({ profil: { metiers, offres }, recherche, page, modifier }: Pro
 }
 
 export default function Barre(props: Props) {
+  const { questions } = props.profil.agent;
   return (
     <Lateral sousTitre={props.profil.nom}>
       <Groupe titre="Mon espace">
         <Entree nom="Mes CV" Icone={FileText} actif={props.page === "cv"} choisir={() => props.aller("cv")} />
         <Entree nom="Mon parcours" Icone={NotebookPen} actif={props.page === "parcours"} choisir={() => props.aller("parcours")} />
+        <Entree nom="Mon agent" Icone={Bot} total={questions.length || undefined} actif={props.page === "agent"} choisir={() => props.aller("agent")} />
       </Groupe>
       <Statuts {...props} />
       <Metiers {...props} />

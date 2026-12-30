@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Choix } from "@/components/ui/champs";
 import { useAction } from "@/lib/admin";
+import { denombrer } from "@/lib/nombre";
 import { enOptions } from "@/lib/options";
 import { appeler } from "@/lib/session";
 
@@ -19,7 +20,7 @@ export default function Rythme({ rythme, recharger }: { rythme: string; recharge
     lancer(async () => {
       const lancees = await appeler<number>("/api/admin/actualiser", "POST");
       await recharger();
-      return `Recherche lancée pour ${lancees} espace${lancees > 1 ? "s" : ""}.`;
+      return `Recherche lancée pour ${denombrer(lancees, "espace")}.`;
     });
   return (
     <section className="carte flex flex-wrap items-end gap-4 p-5">

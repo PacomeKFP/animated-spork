@@ -5,6 +5,7 @@ import re
 import numpy as np
 
 from serveur.annonces import contrat_de
+from serveur.bareme import totaliser
 from serveur.criteres import couvrir, noter_anglais, noter_etudes, noter_lieu, noter_missions, noter_notions
 from serveur.lecture import relever
 from serveur.sens import encoder, retenir
@@ -27,10 +28,6 @@ def reserves(notes, manquantes, annees, anglais, ecart):
     if ecart and ecart > 90:
         points.append(f"Poste à {ecart} km de la zone recherchée")
     return points[:3] or ["Aucun écart repéré par le calcul, à vérifier dans l'annonce"]
-
-
-def totaliser(notes):
-    return sum(note * poids for note, poids in zip(notes, (30, 25, 15, 15, 15), strict=True)) / 4
 
 
 def conclure(notes, communes, manquantes):

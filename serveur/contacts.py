@@ -74,16 +74,13 @@ def ecarter(stockage, cle, court, contact):
     stockage.ecrire("personnes", cle, "contacts", court, valeur=actuels | reste)
 
 
+def lister(stockage, cle, offre):
+    """Contacts d'une offre, du lien le plus fort au plus faible."""
+    garde = lire(stockage, cle, offre["id"][:8])
+    uniques = {contact["id"]: contact for contact in reversed([*citer(offre), *garde["liste"]]) if contact["id"] not in garde["ecartes"]}
+    return {"date": garde["date"], "liste": sorted(reversed(uniques.values()), key=lambda contact: ORDRE.index(contact["genre"]))}
+
+
 def montrer(stockage, cle, contenu):
-    """Contacts de chaque offre, du lien le plus fort au plus faible."""
-    suivis = set(stockage.lister("personnes", cle, "contacts"))
-    vus = {}
-    for offre in contenu["offres"]:
-        court = offre["id"][:8]
-        garde = lire(stockage, cle, court) if court in suivis else {"date": 0, "liste": [], "ecartes": []}
-        listes = [*citer(offre), *garde["liste"]]
-        uniques = {contact["id"]: contact for contact in reversed(listes) if contact["id"] not in garde["ecartes"]}
-        if uniques or garde["date"]:
-            liste = sorted(reversed(uniques.values()), key=lambda contact: ORDRE.index(contact["genre"]))
-            vus[court] = {"date": garde["date"], "liste": liste}
-    return vus
+    trouves = {offre["id"][:8]: lister(stockage, cle, offre) for offre in contenu["offres"]}
+    return {court: contacts for court, contacts in trouves.items() if contacts["date"] or contacts["liste"]}

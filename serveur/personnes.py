@@ -3,7 +3,7 @@
 import secrets
 import time
 
-from serveur import contacts, recits
+from serveur import cles, contacts, questions, recits
 from serveur.coffre import nouveau_jeton
 from serveur.notes import lister_notes
 from serveur.principal import installer, proposer
@@ -115,5 +115,8 @@ def espace(stockage, cle):
         "themes": stockage.lire("themes", defaut=[]),
         "principal": proposer(stockage, cle, contenu),
         "recits": recits.lister(stockage, cle),
+        "agent": cles.montrer(stockage, cle),
+        "questions": questions.lister(stockage, cle),
+        "candidatures": {court: stockage.lire("personnes", cle, "candidatures", court)["pages"] for court in stockage.lister("personnes", cle, "candidatures")},
         "objectif": stockage.lire("personnes", cle, "fiche")["objectif"],
     }

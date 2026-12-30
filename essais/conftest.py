@@ -89,4 +89,4 @@ def site(tmp_path, monkeypatch):
         "transcrire": lambda octets: f"{len(octets)} octets entendus",
         "rediger": lambda cle, identifiant: preparation.rediger_une(stockage, cle, modele, identifiant),
     }
-    return TestClient(api.creer(stockage, pages, lambda _: modele, **travaux))
+    return TestClient(api.creer(stockage, pages, lambda _: modele, agent="https://agent.exemple", **travaux))

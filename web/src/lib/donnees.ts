@@ -57,6 +57,10 @@ export type Contacts = { date: number; liste: Contact[] };
 export type Offre = Annonce & Analyse & { tache?: Tache; score: number; joursRestants: number; contacts: Contacts };
 export type Fait = { theme: string; nom: string; valeur: string };
 export type Recit = { id: string; texte: string; origine: "ecrit" | "dicte" | "agent"; date: number; etape: "lecture" | "pret" | "echec"; faits: Fait[] };
+export type Question = { id: string; question: string; offre: string; date: number };
+export type Etape = { site: string; titre: string; obstacle: string; date: number };
+/** Accès d'un agent d'IA à l'espace, et ce qu'il y a fait : les pages de formulaire vues pour chaque offre. */
+export type Agent = { adresse: string; acces: { cree: number; vu: number } | null; questions: Question[]; candidatures: Record<string, Etape[]> };
 export type Profil = {
   cle: string;
   nom: string;
@@ -66,6 +70,7 @@ export type Profil = {
   /** CV dont partent ceux des offres, avant les retouches de la personne. */
   principal: CvDocument | null;
   recits: Recit[];
+  agent: Agent;
   offres: Offre[];
   themes: Theme[];
   derniere: number;
@@ -129,6 +134,10 @@ export type Espace = {
   principal: (Omit<CvDocument, "style"> & { style: Partial<Style> }) | null;
   recits: Recit[];
   contacts: Record<string, Contacts>;
+  agent: Agent["acces"];
+  adresse_agent: string;
+  questions: Question[];
+  candidatures: Agent["candidatures"];
   objectif: string;
   textes: Record<string, Tache>;
   lectures: string[];
@@ -145,8 +154,9 @@ export function construire(espace: Espace, { nom, quete, cv, offres, analyses }:
     return analyses[court] ? [completer(annonce, analyses[court], contacts[court], textes[court])] : [];
   });
   const proposes = [...importeDe(espace, principal?.style), ...themes.map((theme) => ({ ...theme, genre: "Partagés" }))];
+  const agent = { adresse: espace.adresse_agent, acces: espace.agent, questions: espace.questions, candidatures: espace.candidatures };
   const metiers = Object.fromEntries(Object.entries(cv?.familles ?? {}).map(([famille, metier]) => [famille, metier.nom]));
-  const commun = { cle, nom, quete, objectif, metiers, principal, recits, themes: proposes, derniere: etat.depuis ?? 0 };
+  const commun = { cle, nom, quete, objectif, metiers, principal, recits, agent, themes: proposes, derniere: etat.depuis ?? 0 };
   return { ...commun, offres: completes.sort((a, b) => b.score - a.score) };
 }
 
