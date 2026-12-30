@@ -8,7 +8,7 @@ import type { Style, Theme } from "@/lib/styles";
 
 type Contrat = "stage" | "emploi";
 export type Commun = {
-  entete?: Pick<Entete, "nom" | "coordonnees" | "photo">;
+  entete?: Pick<Entete, "nom" | "coordonnees" | "photo" | "photoGauche" | "rangs" | "reglages">;
   disponibilite?: Partial<Record<Contrat, string>>;
   sections?: Section[];
   style?: Style;

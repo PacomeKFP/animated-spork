@@ -1,6 +1,6 @@
 import { type PointerEvent, type RefObject, useRef } from "react";
 import type { CvDocument } from "@/lib/cv";
-import { type Cible, chercherDepot, type Depot, deposer, glisser } from "@/lib/deplacement";
+import { type Cible, chercherDepot, type Depot, deposer, etirer, glisser } from "@/lib/deplacement";
 import type { Modifier } from "@/lib/edition";
 import { suivrePointeur } from "@/lib/saisie";
 
@@ -16,7 +16,8 @@ function montrer(marque: HTMLElement | null, depot: Depot | null) {
   marque.hidden = !depot;
   if (!depot) return;
   marque.style.width = `${depot.l}px`;
-  placer(marque, depot.x, depot.y - 2);
+  marque.style.height = `${depot.h ?? 4}px`;
+  placer(marque, depot.x, depot.h ? depot.y : depot.y - 2);
 }
 
 type Zones = { page: HTMLElement; objet: HTMLElement; cible: Cible; modifier: Modifier };
@@ -28,6 +29,17 @@ function porterLibre({ page, objet, cible, modifier }: Zones, depart: PointerEve
     bouger: (x: number, y: number) => placer(objet, x - clientX, y - clientY),
     lacher: (x: number, y: number) => modifier(glisser(cible.rubrique, (x - clientX) * part, (y - clientY) * part)),
     finir: () => objet.style.removeProperty("transform"),
+  };
+}
+
+function etirerLibre({ page, objet, cible, modifier }: Zones, depart: PointerEvent) {
+  const largeur = objet.offsetWidth;
+  return {
+    bouger: (x: number) => {
+      objet.style.width = `${Math.max(40, largeur + x - depart.clientX)}px`;
+    },
+    lacher: (x: number) => modifier(etirer(cible.rubrique, ((x - depart.clientX) * 100) / page.offsetWidth)),
+    finir: () => {},
   };
 }
 
@@ -57,14 +69,16 @@ function porterBloc({ page, objet, cible, modifier }: Zones, marque: HTMLElement
 export function useDeplacement(cv: CvDocument, modifier: Modifier, feuille: RefObject<HTMLElement | null>) {
   const marque = useRef<HTMLDivElement>(null);
   const etiquette = useRef<HTMLDivElement>(null);
-  const saisir = (cible: Cible) => (depart: PointerEvent) => {
+  const suivre = (cible: Cible, depart: PointerEvent, preparer: (zones: Zones) => Parameters<typeof suivrePointeur>[2]) => {
     const page = feuille.current;
     const objet = page && trouver(page, cible);
     if (!objet) return;
     depart.preventDefault();
-    const libre = !cible.bloc && cv.sections.find(({ id }) => id === cible.rubrique)?.place === "libre";
-    const zones = { page, objet, cible, modifier };
-    suivrePointeur(depart, page.closest("[data-defile]"), libre ? porterLibre(zones, depart) : porterBloc(zones, marque.current, etiquette.current));
+    suivrePointeur(depart, page.closest("[data-defile]"), preparer({ page, objet, cible, modifier }));
   };
-  return { marque, etiquette, saisir };
+  const estLibre = ({ rubrique, bloc }: Cible) => !bloc && cv.sections.find(({ id }) => id === rubrique)?.place === "libre";
+  const saisir = (cible: Cible) => (depart: PointerEvent) =>
+    suivre(cible, depart, (zones) => (estLibre(cible) ? porterLibre(zones, depart) : porterBloc(zones, marque.current, etiquette.current)));
+  const etirement = (cible: Cible) => (depart: PointerEvent) => suivre(cible, depart, (zones) => etirerLibre(zones, depart));
+  return { marque, etiquette, saisir, etirer: etirement, estLibre };
 }

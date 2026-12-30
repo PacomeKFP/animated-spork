@@ -1,8 +1,10 @@
 import { ChevronDown, ChevronUp, Copy, EyeOff, GripVertical, Plus, Trash2 } from "lucide-react";
-import type { PointerEvent, ReactNode } from "react";
-import { type CvDocument, creerElement, type Element, type Section } from "@/lib/cv";
-import type { Cible } from "@/lib/deplacement";
+import type { ComponentProps, KeyboardEvent, PointerEvent } from "react";
+import Paragraphe from "@/components/editeur/Paragraphe";
+import { type CvDocument, creerElement, type Element, FORMES, type Section } from "@/lib/cv";
+import { type Cible, pousser } from "@/lib/deplacement";
 import { deplacer, type Modifier } from "@/lib/edition";
+import type { Lettre } from "@/lib/lettre";
 import { viser } from "@/lib/redaction";
 
 type Props = { cible: Cible; cv: CvDocument; modifier: Modifier; saisir: (evenement: PointerEvent) => void };
@@ -20,11 +22,12 @@ const copierBloc = (element: Element) => creerElement({ ...structuredClone(eleme
 function ajouter(section: Section, position: number) {
   const element = creerElement({ lignes: [""] });
   section.elements.splice(position + 1, 0, element);
-  viser({ bloc: element.id, rang: 0 });
+  viser({ champ: `${section.id}.${element.id}.${FORMES[section.forme].titre ? "titre" : "lignes"}`, debut: 0 });
 }
 
 function voisin(sections: Section[], rang: number, pas: number) {
-  for (let autre = rang + pas; sections[autre]; autre += pas) if (sections[autre].place === sections[rang].place) return autre - rang;
+  const { place } = sections[rang];
+  for (let autre = rang + pas; sections[autre]; autre += pas) if (place === "large" || [place, "large"].includes(sections[autre].place)) return autre - rang;
   return 0;
 }
 
@@ -56,17 +59,34 @@ const surRubrique = (cible: Cible): Action[] => {
   ];
 };
 
-const Bouton = ({ nom, children, ...reste }: { nom: string; children: ReactNode; onClick?: () => void; onPointerDown?: (evenement: PointerEvent) => void }) => (
+const FLECHES: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+const Bouton = ({ nom, children, ...reste }: ComponentProps<"button"> & { nom: string }) => (
   <button type="button" aria-label={nom} title={nom} className="grid size-8 place-items-center rounded-full hover:bg-voile [&_svg]:size-4" {...reste}>
     {children}
   </button>
 );
 
 export default function Poignee({ cible, cv, modifier, saisir }: Props) {
-  if (!chercher(cv, cible).section) return null;
+  const { section, position } = chercher(cv, cible);
+  if (!section) return null;
+  const objet = cible.bloc ? section.elements[position] : section;
+  const regler = (morceau: Lettre) =>
+    modifier((copie) => {
+      const vise = chercher(copie, cible);
+      const cote = cible.bloc ? vise.section.elements[vise.position] : vise.section;
+      cote.reglages = { ...cote.reglages, bloc: { ...cote.reglages?.bloc, ...morceau } };
+    });
+  const flecher = (evenement: KeyboardEvent) => {
+    const [dx, dy] = FLECHES[evenement.key] ?? [];
+    if (dx === undefined || dy === undefined) return;
+    evenement.preventDefault();
+    const pas = evenement.shiftKey ? 5 : 0.5;
+    modifier(pousser(cible, dx * pas, dy * pas));
+  };
   return (
     <div className="bulle flex rounded-full! p-1!" role="toolbar" aria-label={cible.bloc ? "Bloc" : "Rubrique"}>
-      <Bouton nom="Glisser pour déplacer" onPointerDown={saisir}>
+      <Bouton nom="Glisser pour déplacer, ou flèches du clavier pour ajuster" onPointerDown={saisir} onKeyDown={flecher}>
         <GripVertical className="cursor-grab" />
       </Bouton>
       {(cible.bloc ? surBloc(cible) : surRubrique(cible)).map(({ nom, Icone, agir }) => (
@@ -74,6 +94,7 @@ export default function Poignee({ cible, cv, modifier, saisir }: Props) {
           <Icone />
         </Bouton>
       ))}
+      <Paragraphe lettre={objet?.reglages?.bloc ?? {}} regler={regler} />
     </div>
   );
 }

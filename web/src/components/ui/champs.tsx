@@ -79,17 +79,26 @@ export function Curseur({ nom, valeur, min, max, changer }: PropsCurseur) {
         <Slider.Track className="relative h-1.5 flex-1 rounded-full bg-voile ring-1 ring-trait ring-inset">
           <Slider.Range className="absolute h-full rounded-full bg-lilas" />
         </Slider.Track>
-        <Slider.Thumb aria-label={nom} className="block size-5 rounded-full border-2 border-lilas bg-papier shadow-douce outline-none focus-visible:ring-4 ring-lilas/25" />
+        <Slider.Thumb
+          aria-label={nom}
+          className="block size-5 rounded-full border-2 border-lilas bg-papier shadow-douce outline-none focus-visible:ring-4 ring-lilas/25"
+        />
       </Slider.Root>
     </div>
   );
 }
 
 export function Bascule({ nom, actif, changer }: { nom: ReactNode; actif: boolean; changer: (actif: boolean) => void }) {
+  const id = useId();
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 px-1 text-[0.9375rem]">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center justify-between gap-4 px-1 text-[0.9375rem]">
       {nom}
-      <Switch.Root checked={actif} onCheckedChange={changer} className="h-6 w-10 flex-none rounded-full bg-trait p-0.5 transition-colors data-[state=checked]:bg-mousse">
+      <Switch.Root
+        id={id}
+        checked={actif}
+        onCheckedChange={changer}
+        className="h-6 w-10 flex-none rounded-full bg-trait p-0.5 transition-colors data-[state=checked]:bg-mousse"
+      >
         <Switch.Thumb className="block size-5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-4" />
       </Switch.Root>
     </label>

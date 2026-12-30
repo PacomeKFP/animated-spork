@@ -41,5 +41,7 @@ export function Puce({ children, genre = "voile" }: { children: ReactNode; genre
     lilas: "bg-lilas-pale text-lilas-encre",
     mousse: "bg-mousse-pale text-mousse-encre",
   };
-  return <span className={cn("inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] [&_svg]:size-3.5", styles[genre])}>{children}</span>;
+  return (
+    <span className={cn("inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] [&_svg]:size-3.5", styles[genre])}>{children}</span>
+  );
 }

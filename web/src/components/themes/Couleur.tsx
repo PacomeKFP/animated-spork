@@ -11,7 +11,7 @@ const NUANCIER = [
 const CLAIRS = ["#ffffff", "#fffdf8", "#fdfaf4", "#fffaf8", "#f8fafb", "#f7f8f4"];
 const VALIDE = /^#[0-9a-f]{6}$/i;
 
-type Props = { nom: string; valeur: string; clair?: boolean; changer: (couleur: string) => void };
+type Props = { nom: string; valeur: string; clair?: boolean; changer: (couleur: string) => void; siennes?: string[] };
 
 function Pastille({ couleur, actif, choisir }: { couleur: string; actif: boolean; choisir: (couleur: string) => void }) {
   return (
@@ -25,7 +25,7 @@ function Pastille({ couleur, actif, choisir }: { couleur: string; actif: boolean
   );
 }
 
-function Nuancier({ valeur, clair, changer }: Omit<Props, "nom">) {
+export function Nuancier({ valeur, clair, changer, siennes = [] }: Omit<Props, "nom">) {
   const [saisie, saisir] = useState("");
   const ecrire = (texte: string) => {
     saisir(texte);
@@ -34,7 +34,7 @@ function Nuancier({ valeur, clair, changer }: Omit<Props, "nom">) {
   return (
     <>
       <div className="grid grid-cols-6 gap-2">
-        {(clair ? CLAIRS : NUANCIER.flat()).map((couleur) => (
+        {[...new Set([...siennes, ...(clair ? CLAIRS : NUANCIER.flat())])].map((couleur) => (
           <Pastille key={couleur} couleur={couleur} actif={couleur === valeur} choisir={changer} />
         ))}
       </div>

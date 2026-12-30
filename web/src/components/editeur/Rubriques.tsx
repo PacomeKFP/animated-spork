@@ -3,23 +3,61 @@ import { ChevronDown, Eye, EyeOff, Trash2 } from "lucide-react";
 import AjoutRubrique from "@/components/editeur/AjoutRubrique";
 import EnTeteReglages from "@/components/editeur/EnTeteReglages";
 import Partage from "@/components/editeur/Partage";
+import Couleur from "@/components/themes/Couleur";
+import { Button } from "@/components/ui/button";
 import { Choix, Outil } from "@/components/ui/champs";
-import { CADRE, FORMES, type Forme, type Section } from "@/lib/cv";
+import { CADRE, type Cadre, FORMES, type Forme, type Section } from "@/lib/cv";
 import { dansSection, type Edition, type Recette } from "@/lib/edition";
+import { elargir, LARGEURS } from "@/lib/groupes";
 import { enOptions } from "@/lib/options";
 
 type Props = { edition: Edition; ouverte: string; ouvrir: (id: string) => void };
 
-const PLACES = { corps: "Partie principale", cote: "Colonne ou bas de page", libre: "Zone libre, à glisser sur la page" };
+const PLACES = {
+  corps: "Partie principale",
+  cote: "Colonne ou bas de page",
+  large: "Bande sur toute la page",
+  libre: "Zone libre, à glisser sur la page",
+};
+const COLONNES = { "1": "Une colonne", "2": "Deux colonnes", "3": "Trois colonnes" };
+
+function Encadrement({ cadre, changer }: { cadre: Cadre; changer: (cadre: Cadre) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Couleur clair nom="Fond" valeur={cadre.fond ?? "#ffffff"} changer={(fond) => changer({ ...cadre, fond })} />
+      <Couleur nom="Bordure" valeur={cadre.bord ?? "#ffffff"} changer={(bord) => changer({ ...cadre, bord })} />
+      {(cadre.fond || cadre.bord) && (
+        <Button genre="nu" taille="moyen" onClick={() => changer({ ...cadre, fond: undefined, bord: undefined })}>
+          Sans cadre
+        </Button>
+      )}
+    </div>
+  );
+}
+
+type PropsDisposition = { edition: Edition; section: Section; changer: (morceau: Partial<Section>) => void };
+
+function Disposition({ edition, section: { id, forme, place, cadre, largeur = 6, colonnes = 1 }, changer }: PropsDisposition) {
+  const placer = (lieu: string) =>
+    lieu === "large" ? edition.modifier(({ sections }) => elargir(sections, id)) : changer({ place: lieu as Section["place"], cadre: cadre ?? CADRE });
+  return (
+    <>
+      <Choix nom="Présentation" valeur={forme} options={enOptions(FORMES)} changer={(choix) => changer({ forme: choix as Forme })} />
+      <Choix nom="Emplacement" valeur={place} options={enOptions(PLACES)} changer={placer} />
+      {place === "corps" && (
+        <Choix nom="Largeur" valeur={String(largeur)} options={enOptions(LARGEURS)} changer={(choix) => changer({ largeur: Number(choix) })} />
+      )}
+      <Choix nom="Contenu sur" valeur={String(colonnes)} options={enOptions(COLONNES)} changer={(choix) => changer({ colonnes: Number(choix) })} />
+    </>
+  );
+}
+
 function Reglages({ edition, section }: { edition: Edition; section: Section }) {
   const changer = (morceau: Partial<Section>) => edition.modifier(dansSection(section.id, (cible) => Object.assign(cible, morceau)));
-  const placer = (place: string) => changer({ place: place as Section["place"], cadre: section.cadre ?? CADRE });
   return (
     <div className="space-y-4 px-2 pt-1 pb-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Choix nom="Présentation" valeur={section.forme} options={enOptions(FORMES)} changer={(forme) => changer({ forme: forme as Forme })} />
-        <Choix nom="Emplacement" valeur={section.place} options={enOptions(PLACES)} changer={placer} />
-      </div>
+      <Disposition edition={edition} section={section} changer={changer} />
+      {section.place === "libre" && <Encadrement cadre={section.cadre ?? CADRE} changer={(cadre) => changer({ cadre })} />}
       <Partage
         nom="Reprendre dans tous les CV"
         precision={`« ${section.titre} » remplacera cette rubrique dans les CV de toutes les offres, textes adaptés compris.`}
@@ -69,7 +107,7 @@ export default function Rubriques(props: Props) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-douce">
-        Clique dans la page pour écrire. Entrée ajoute une ligne, une sélection affiche le gras et la couleur, la poignée au survol déplace un bloc.
+        Clique dans la page pour écrire et mettre en forme avec la barre du haut. Au survol, la poignée déplace un bloc, même à côté d'un autre.
       </p>
       <EnTeteReglages edition={props.edition} />
       <ul className="space-y-1">
