@@ -1,4 +1,5 @@
 import { memo, type ReactNode, type Ref, useImperativeHandle, useMemo } from "react";
+import Dessins from "@/components/cv/Dessins";
 import EnTete from "@/components/cv/EnTete";
 import Ornement from "@/components/cv/Ornement";
 import Rubrique from "@/components/cv/Rubrique";
@@ -52,6 +53,7 @@ function Contenu({ cv: { entete, sections, style } }: { cv: CvDocument }) {
   return (
     <Mise value={style}>
       <Ornement style={style} />
+      <Dessins traces={style.gabarit?.traces} />
       {!interne && tete}
       {groupes.map((groupe) => (
         <Colonnes key={groupe.cle} groupe={groupe} seul={groupes.length === 1} entete={interne && groupe === porteur && tete} style={style} />

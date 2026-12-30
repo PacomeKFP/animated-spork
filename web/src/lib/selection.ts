@@ -29,7 +29,8 @@ export function lireSelection(): ({ zone: HTMLElement } & Bornes) | null {
   return { zone, debut, fin: zone.contains(plage.endContainer) ? distance(zone, plage.endContainer, plage.endOffset) : (zone.textContent?.length ?? debut) };
 }
 
-function situer(zone: HTMLElement, position: number): [Node, number] {
+/** Noeud de texte et rang où tombe une position comptée en caractères. */
+export function situer(zone: HTMLElement, position: number): [Node, number] {
   let reste = position;
   let dernier: [Node, number] = [zone, zone.childNodes.length];
   for (const texte of textesDe(zone)) {

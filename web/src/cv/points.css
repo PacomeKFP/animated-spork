@@ -8,10 +8,15 @@
     padding: var(--bords-entete);
     border: 0;
   }
-  .corps {
+  .corps,
+  .bande {
     padding: var(--bords-corps);
   }
+  .bande {
+    padding-block: 0;
+  }
   aside {
+    display: block;
     margin: 0;
     padding: var(--bords-cote);
     border: 0;
@@ -29,14 +34,71 @@
     margin: 0;
   }
   .etape + .etape,
-  section + section,
-  .lignes > * + * {
+  section + section {
+    margin-top: 0;
+  }
+  .elements:not([data-colonnes="0"]) {
+    display: block;
+    gap: 0;
+  }
+  .elements[data-colonnes]:not([data-colonnes="0"]) {
+    display: grid;
+    grid-template-columns: var(--grille);
+  }
+  .lignes:not([data-colonnes="0"]) > * + * {
     margin-top: var(--entre, 0);
+  }
+  :is(h4, .lieu) {
+    gap: 0.4em;
+  }
+  h4 > span {
+    font: inherit;
   }
   :is(h3, h4, .lieu, .rang) {
     padding: 0;
+    line-height: 1.2;
   }
-  :is(h1, .rang) {
+  .rang {
+    display: block;
     text-wrap: wrap;
+  }
+  .coordonnees {
+    row-gap: 0;
+    line-height: 1.2;
+  }
+  &[data-parcours="dates"] [data-forme="parcours"] {
+    .etape {
+      display: block;
+      padding: 0;
+    }
+    h4 {
+      display: flex;
+      gap: 0;
+    }
+    h4 > span {
+      flex: 1;
+      font-size: 1em;
+    }
+    h4 > time {
+      order: -1;
+      width: 0;
+      margin: 0;
+      white-space: nowrap;
+    }
+  }
+  h3 {
+    pointer-events: none;
+  }
+  h3 > * {
+    pointer-events: auto;
+  }
+  [data-marques*='"b"'] {
+    letter-spacing: calc(var(--approche, 0em) + var(--approche-gras));
+  }
+  [data-marques*='"i"'] {
+    letter-spacing: calc(var(--approche, 0em) + var(--approche-italique));
+  }
+  :is(.accent, .disponibilite) {
+    color: var(--accent);
   }
 }

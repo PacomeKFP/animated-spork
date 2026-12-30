@@ -47,7 +47,7 @@ export function useAjustement({ style, sections, entete }: CvDocument, figee?: b
     const mesurer = () => {
       largeur = page.offsetWidth;
       if (!largeur) return;
-      resserrer(page);
+      if (!style.gabarit) resserrer(page);
       setPages(ajuster(page, style));
     };
     const observateur = new ResizeObserver(() => !largeur && mesurer());

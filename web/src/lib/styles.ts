@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { DECORS } from "@/lib/decors";
-import type { Lettre } from "@/lib/lettre";
+import type { Lettre, Trace } from "@/lib/lettre";
 import { famille, type Police } from "@/lib/polices";
 
 export const FORMES_DE_THEME = {
@@ -71,7 +71,7 @@ export type Mesure = keyof typeof MESURES;
 export type Couleurs = { teinte: string; accent: string; papier: string };
 type Bords = [haut: number, droite: number, bas: number, gauche: number];
 /** Mise en page relevée en points sur un CV importé, à la place des proportions du thème. */
-export type Gabarit = { entete: Bords; corps: Bords; cote: Bords; colonne: number };
+export type Gabarit = { entete: Bords; corps: Bords; cote: Bords; colonne: number; gras?: number; italique?: number; traces?: Trace[] };
 export type Style = Record<Axe, string> &
   Record<Mesure, number> &
   Couleurs & {
@@ -145,7 +145,9 @@ export function luminosite(couleur: string) {
 }
 
 const encadrer = (bords: Bords) => bords.map((bord) => `calc(var(--pt) * ${bord})`).join(" ");
-const mesurer = ({ entete, corps, cote, colonne }: Gabarit) => ({
+const mesurer = ({ entete, corps, cote, colonne, gras = 0, italique = 0 }: Gabarit) => ({
+  "--approche-gras": `${gras}em`,
+  "--approche-italique": `${italique}em`,
   "--bords-entete": encadrer(entete),
   "--bords-corps": encadrer(corps),
   "--bords-cote": encadrer(cote),

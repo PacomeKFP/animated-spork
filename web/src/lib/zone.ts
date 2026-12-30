@@ -41,6 +41,7 @@ export function useZone({ champ, lire, ecrire, touches = {}, paragraphes }: Zone
     reprendre(ref.current, champ);
   });
   const onKeyDown = (evenement: KeyboardEvent<HTMLElement>) => {
+    if (evenement.key === "Enter" && evenement.shiftKey) return;
     const actions: Touches = { Escape: quitter, ...touches };
     if (actions[evenement.key]?.(evenement.currentTarget, evenement)) evenement.preventDefault();
   };

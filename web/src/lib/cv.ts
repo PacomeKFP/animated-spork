@@ -27,17 +27,21 @@ export const FORMES = {
 };
 
 export type Forme = keyof typeof FORMES;
-export type Element = Etape & { id: string; lignes: string[]; reglages?: Reglages };
+/** Une ligne commençant par une tabulation n'a pas de puce ; « droite » complète la ligne qui ne porte pas les dates. */
+export type Element = Etape & { id: string; lignes: string[]; droite?: string; reglages?: Reglages };
+export const NUE = "\t";
 export type Place = "corps" | "cote" | "large" | "libre";
 export type Cadre = { x: number; y: number; l: number; fond?: string; bord?: string };
-/** Largeur en sixièmes de la zone, colonnes pour répartir le contenu. */
-type Presentation = { largeur?: number; colonnes?: number; cadre?: Cadre; reglages?: Reglages };
+/** Largeur en sixièmes de la zone, colonnes pour répartir le contenu, ou 0 pour tout mettre sur une ligne ; « grille » donne la largeur exacte des premières colonnes, en points. */
+type Presentation = { largeur?: number; colonnes?: number; grille?: number[]; cadre?: Cadre; reglages?: Reglages };
 export type Section = Presentation & { id: string; titre: string; forme: Forme; place: Place; visible: boolean; elements: Element[] };
 export type ChampEntete = "titre" | "nom" | "disponibilite" | "coordonnees";
 export type Entete = Record<Exclude<ChampEntete, "coordonnees">, string> & {
   coordonnees: string[];
   photo: string;
   photoGauche?: boolean;
+  /** Place exacte de la photo d'un CV importé, en points depuis le coin de l'en-tête. */
+  cadre?: { x: number; y: number; l: number; h: number; rond: boolean };
   rangs?: ChampEntete[][];
   reglages?: Reglages;
 };

@@ -6,6 +6,7 @@ export type Mot = {
   texte: string;
   x: number;
   y: number;
+  l: number;
   haut: number;
   bas: number;
   taille: number;
@@ -16,9 +17,10 @@ export type Mot = {
   couleur: Couleur;
 };
 type Cadre = { x: number; y: number; l: number; h: number };
-export type Boite = Cadre & { couleur: Couleur; rayon?: number; trait?: number; sommets?: number[][] };
+/** « fond » : aplat d'une grande zone, peint avant les dessins. */
+export type Boite = Cadre & { fond?: boolean; couleur: Couleur; rayon?: number; trait?: number; sommets?: number[][] };
 export type Image = Cadre & { source: string; rayon: number };
-export type Dessin = { x: number; y: number; echelle: number; trace: string; couleur: Couleur };
+export type Dessin = { x: number; y: number; echelle: number; trace: string; couleur?: Couleur; bord?: Couleur; epais?: number };
 export type Lien = Cadre & { adresse: string };
 
 const pinceau = document.createElement("canvas").getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
@@ -67,10 +69,12 @@ function textesOrdonnes(feuille: HTMLElement) {
   return [...textes.filter((texte) => entete?.contains(texte)), ...textes.filter((texte) => !entete?.contains(texte))];
 }
 
-export function releverMots(feuille: HTMLElement): Mot[] {
-  const origine = feuille.getBoundingClientRect();
+export const releverMots = (feuille: HTMLElement) => mesurerMots(textesOrdonnes(feuille), feuille.getBoundingClientRect());
+
+/** Place, style et texte de chaque mot affiché. */
+export function mesurerMots(textes: Text[], origine: DOMRect): Mot[] {
   const mots: Mot[] = [];
-  for (const noeud of textesOrdonnes(feuille)) {
+  for (const noeud of textes) {
     const style = getComputedStyle(noeud.parentElement as Element);
     const lettres = lireLettres(style);
     const casse = (texte: string) => (style.textTransform === "uppercase" ? texte.toLocaleUpperCase("fr") : texte);
@@ -78,7 +82,7 @@ export function releverMots(feuille: HTMLElement): Mot[] {
     const { fontBoundingBoxAscent } = pinceau.measureText("x");
     for (const { texte, cadre } of morceaux(noeud)) {
       const haut = cadre.top - origine.top;
-      const place = { x: cadre.left - origine.left, y: haut + fontBoundingBoxAscent, haut, bas: haut + cadre.height };
+      const place = { x: cadre.left - origine.left, y: haut + fontBoundingBoxAscent, l: cadre.width, haut, bas: haut + cadre.height };
       mots.push({ texte: casse(texte), ...place, ...lettres });
     }
   }
@@ -146,7 +150,12 @@ export function releverBoites(feuille: HTMLElement): Boite[] {
     const cadre = { x: left - origine.left, y: top - origine.top, l: width, h: height };
     const style = getComputedStyle(element);
     return [
-      { ...cadre, couleur: decoder(style.backgroundColor), rayon: arrondir(style.borderTopLeftRadius, width, height) },
+      {
+        ...cadre,
+        fond: element === feuille || element.matches(COUCHES[0]),
+        couleur: decoder(style.backgroundColor),
+        rayon: arrondir(style.borderTopLeftRadius, width, height),
+      },
       ...bordures(style, cadre),
       ...puce(element, cadre),
     ];
@@ -171,6 +180,21 @@ export function releverDessins(feuille: HTMLElement): Dessin[] {
     const trace = icone.querySelector("path")?.getAttribute("d") ?? "";
     const couleur = decoder(getComputedStyle(icone).color);
     return { x: left - origine.left, y: top - origine.top, echelle: height / icone.viewBox.baseVal.height, trace, couleur };
+  });
+}
+
+/** Formes d'un CV importé, à redessiner sous le texte. */
+export function releverTraces(feuille: HTMLElement): Dessin[] {
+  const origine = feuille.getBoundingClientRect();
+  const lire = (couleur: string | null) => (couleur && couleur !== "none" ? decoder(couleur) : undefined);
+  return [...feuille.querySelectorAll<SVGSVGElement>("svg.traces")].flatMap((dessin) => {
+    const { left, top, width } = dessin.getBoundingClientRect();
+    const place = { x: left - origine.left, y: top - origine.top, echelle: width / dessin.viewBox.baseVal.width };
+    return [...dessin.querySelectorAll("path")].map((trace) => ({
+      ...place,
+      ...{ trace: trace.getAttribute("d") ?? "", couleur: lire(trace.getAttribute("fill")), bord: lire(trace.getAttribute("stroke")) },
+      epais: nombre(trace.getAttribute("stroke-width") ?? "") || undefined,
+    }));
   });
 }
 

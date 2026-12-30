@@ -12,6 +12,7 @@ import {
   releverImages,
   releverLiens,
   releverMots,
+  releverTraces,
 } from "@/lib/releve";
 
 type Bibliotheque = typeof import("pdf-lib");
@@ -37,17 +38,18 @@ async function preparer(mots: Mot[]): Promise<Outils> {
   return { pdf, outil, polices: Object.fromEntries(await Promise.all([...new Set(mots.map(nommer))].map(charger))) };
 }
 
-function decouper(mots: Mot[], total: number) {
+/** Un CV importé garde ses pages telles quelles ; ailleurs, une marge sépare le haut et le bas de chaque page. */
+function decouper(mots: Mot[], total: number, exact: boolean) {
   const tranches: Tranche[] = [];
-  let debut = 0;
+  let [debut, marge] = [0, 0];
   while (!tranches.length || mots.some(({ haut }) => haut >= debut - 1)) {
-    const marge = debut ? MARGE : 0;
-    const limite = debut + HAUTEUR - marge - (total - debut > HAUTEUR - marge + 1 ? MARGE / 2 : 0);
+    const limite = debut + HAUTEUR - marge - (!exact && total - debut > HAUTEUR - marge + 1 ? MARGE / 2 : 0);
     let fin = Math.min(limite, total);
     for (let coupe = mots.find(({ haut, bas }) => haut < fin && bas > fin); coupe; coupe = mots.find(({ haut, bas }) => haut < fin && bas > fin))
       fin = coupe.haut;
     if (fin <= debut) fin = limite;
     tranches.push({ debut, fin, marge, derniere: !mots.some(({ haut }) => haut >= fin - 1) });
+    marge = exact && fin === limite ? 0 : MARGE;
     debut = fin;
   }
   return tranches;
@@ -92,8 +94,9 @@ function ecrireMot(page: PDFPage, { outil, polices }: Outils, { debut, marge }: 
   page.pushOperators(outil.popGraphicsState());
 }
 
-function tracer(page: PDFPage, { outil }: Outils, { debut, marge }: Tranche, { x, y, echelle, trace, couleur }: Dessin) {
-  page.drawSvgPath(trace, { x: x * ECHELLE, y: PAGE.h - (y - debut + marge) * ECHELLE, scale: echelle * ECHELLE, color: encre(outil, couleur) });
+function tracer(page: PDFPage, { outil }: Outils, { debut, marge }: Tranche, { x, y, echelle, trace, couleur, bord, epais }: Dessin) {
+  const place = { x: x * ECHELLE, y: PAGE.h - (y - debut + marge) * ECHELLE, scale: echelle * ECHELLE };
+  page.drawSvgPath(trace, { ...place, color: couleur && encre(outil, couleur), borderColor: bord && encre(outil, bord), borderWidth: epais });
 }
 
 function lier(page: PDFPage, { pdf, outil }: Outils, { debut, marge }: Tranche, { x, y, l, h, adresse: cible }: Lien) {
@@ -124,18 +127,33 @@ async function poserImage(page: PDFPage, { pdf, outil }: Outils, { x, y, l, h, s
   page.pushOperators(outil.popGraphicsState());
 }
 
+const relever = (feuille: HTMLElement) => ({
+  mots: releverMots(feuille),
+  boites: releverBoites(feuille),
+  traces: releverTraces(feuille),
+  dessins: releverDessins(feuille),
+  liens: releverLiens(feuille),
+});
+
+/** Une page se peint du fond vers le texte : aplats, dessins, traits, mots, icônes, liens. */
+function remplir(outils: Outils, tranche: Tranche, total: number, { mots, boites, traces, dessins, liens }: ReturnType<typeof relever>) {
+  const page = outils.pdf.addPage([PAGE.l, PAGE.h]);
+  const dedans = ({ y }: { y: number }) => y >= tranche.debut - 1 && y < tranche.fin;
+  const entier = ({ haut, bas }: Mot) => haut >= tranche.debut - 1 && bas <= tranche.fin + 1;
+  for (const boite of boites.filter(({ fond }) => fond)) peindre(page, outils, tranche, total, boite);
+  for (const trace of traces.filter(dedans)) tracer(page, outils, tranche, trace);
+  for (const boite of boites.filter(({ fond }) => !fond)) peindre(page, outils, tranche, total, boite);
+  for (const mot of mots.filter(entier)) ecrireMot(page, outils, tranche, mot);
+  for (const dessin of dessins.filter(dedans)) tracer(page, outils, tranche, dessin);
+  for (const lien of liens.filter(dedans)) lier(page, outils, tranche, lien);
+}
+
 async function dessiner(feuille: HTMLElement) {
   const total = feuille.getBoundingClientRect().height;
-  const [mots, boites, dessins, liens] = [releverMots(feuille), releverBoites(feuille), releverDessins(feuille), releverLiens(feuille)];
-  const outils = await preparer(mots);
-  for (const tranche of decouper(mots, total)) {
-    const page = outils.pdf.addPage([PAGE.l, PAGE.h]);
-    const dedans = ({ y }: { y: number }) => y >= tranche.debut - 1 && y < tranche.fin;
-    for (const boite of boites) peindre(page, outils, tranche, total, boite);
-    for (const mot of mots) if (mot.haut >= tranche.debut - 1 && mot.bas <= tranche.fin + 1) ecrireMot(page, outils, tranche, mot);
-    for (const dessin of dessins.filter(dedans)) tracer(page, outils, tranche, dessin);
-    for (const lien of liens.filter(dedans)) lier(page, outils, tranche, lien);
-  }
+  const contenu = relever(feuille);
+  const outils = await preparer(contenu.mots);
+  const exact = feuille.querySelector("[data-mesure]")?.getAttribute("data-mesure") === "points";
+  for (const tranche of decouper(contenu.mots, total, exact)) remplir(outils, tranche, total, contenu);
   for (const image of releverImages(feuille)) await poserImage(outils.pdf.getPage(0), outils, image);
   return outils.pdf;
 }

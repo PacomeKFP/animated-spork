@@ -119,6 +119,11 @@
   [data-grille] > header {
     grid-column: 1 / -1;
   }
+  [data-colonnes="0"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--entre, 2em);
+  }
   [data-colonnes="2"],
   [data-colonnes="3"] {
     display: grid;
@@ -128,6 +133,7 @@
   [data-colonnes="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  [data-colonnes="0"] > *,
   [data-colonnes="2"] > *,
   [data-colonnes="3"] > * {
     margin-top: 0;

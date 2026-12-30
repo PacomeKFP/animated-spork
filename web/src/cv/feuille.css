@@ -55,6 +55,9 @@
   h3 {
     font-family: var(--titrage);
   }
+  :is(header, section) {
+    isolation: isolate;
+  }
   section + section {
     margin-top: calc(1.15em * var(--e));
   }
@@ -139,13 +142,28 @@
   pointer-events: none;
 }
 
+/* Formes d'un CV importé, sous le texte du bloc qui les porte. */
+.traces {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: calc(var(--pt) * 100);
+  height: calc(var(--pt) * 100);
+  overflow: visible;
+  pointer-events: none;
+}
+.feuille > .traces {
+  z-index: 0;
+}
+
 .ornement,
 .ornement i {
   position: absolute;
   display: block;
 }
 
-.feuille :is(header, .corps, aside, .bande) > * {
+.feuille :is(header, .corps, aside, .bande) > :not(.traces) {
   position: relative;
   z-index: 1;
 }

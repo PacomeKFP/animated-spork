@@ -1,5 +1,6 @@
 import { type FormEvent, type Ref, useContext } from "react";
 import Riche from "@/components/cv/Riche";
+import { NUE } from "@/lib/cv";
 import type { Recette } from "@/lib/edition";
 import { enBloc, enLigne, type Lettre } from "@/lib/lettre";
 import { Redaction } from "@/lib/redaction";
@@ -7,9 +8,21 @@ import { propre, relire } from "@/lib/riche";
 import { choisir, FIN } from "@/lib/selection";
 import { useZone } from "@/lib/zone";
 
-type Props = { champ: string; lignes: string[]; signe?: string; colonnes?: number; lettre: Lettre; ecrire: (lignes: string[]) => Recette };
+type Props = {
+  champ: string;
+  lignes: string[];
+  signe?: string;
+  colonnes?: number;
+  lettre: Lettre;
+  nue: Lettre;
+  ecrire: (lignes: string[]) => Recette;
+};
 
-const lireLigne = (noeud: Node) => (noeud instanceof Text ? propre(noeud.data) : relire(noeud));
+const estNue = (noeud: Node) => noeud instanceof HTMLElement && noeud.dataset.nue !== undefined;
+const lireLigne = (noeud: Node) => {
+  const texte = noeud instanceof Text ? propre(noeud.data) : relire(noeud);
+  return texte && (estNue(noeud) ? NUE : "") + texte;
+};
 const lire = (zone: HTMLElement) => [...zone.childNodes].map(lireLigne).filter(Boolean).join("\n");
 
 const ligneActive = () => {
@@ -28,13 +41,16 @@ function reconstruire({ currentTarget: zone }: FormEvent<HTMLElement>) {
   choisir(zone, { debut: FIN, fin: FIN });
 }
 
-function Contenu({ lignes, signe, lettre }: Pick<Props, "lignes" | "signe" | "lettre">) {
+function Contenu({ lignes, signe, lettre, nue }: Pick<Props, "lignes" | "signe" | "lettre" | "nue">) {
   const Balise = signe ? "li" : "p";
-  return lignes.map((ligne, rang) => (
-    <Balise key={rang} className={signe ? undefined : "ligne"} style={enLigne(lettre)}>
-      <Riche texte={ligne} />
-    </Balise>
-  ));
+  return lignes.map((ligne, rang) => {
+    const libre = ligne.startsWith(NUE);
+    return (
+      <Balise key={rang} className={signe ? undefined : "ligne"} data-nue={(signe && libre) || undefined} style={enLigne(libre ? nue : lettre)}>
+        <Riche texte={libre ? ligne.slice(1) : ligne} />
+      </Balise>
+    );
+  });
 }
 
 const attributs = ({ signe, colonnes, lettre }: Props) => ({ className: "lignes", "data-puce": signe, "data-colonnes": colonnes, style: enBloc(lettre) });

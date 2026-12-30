@@ -1,13 +1,14 @@
+@layer theme, base, cv, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/figtree";
 @import "@fontsource/zen-maru-gothic/latin-500.css";
 @import "@fontsource/zen-maru-gothic/latin-700.css";
-@import "./cv/feuille.css";
-@import "./cv/entete.css";
-@import "./cv/puces.css";
-@import "./cv/themes.css";
-@import "./cv/details.css";
+@import "./cv/feuille.css" layer(cv);
+@import "./cv/entete.css" layer(cv);
+@import "./cv/puces.css" layer(cv);
+@import "./cv/themes.css" layer(cv);
+@import "./cv/details.css" layer(cv);
 @import "./cv/points.css";
 @import "./cv/edition.css";
 

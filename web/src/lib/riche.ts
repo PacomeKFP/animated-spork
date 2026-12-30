@@ -1,4 +1,4 @@
-export type Marque = "b" | "n" | "i" | "u" | "c" | "e" | "k" | "s" | "p" | "a";
+export type Marque = "b" | "n" | "i" | "u" | "c" | "e" | "k" | "s" | "p" | "a" | "m";
 export type Marques = Partial<Record<Marque, string>>;
 export type Passage = { texte: string; marques: Marques };
 
@@ -13,11 +13,12 @@ export const MARQUES = {
   taille: "s",
   police: "p",
   lien: "a",
+  mots: "m",
 } as const satisfies Record<string, Marque>;
 
-const ORDRE: Marque[] = ["a", "p", "s", "k", "c", "b", "n", "i", "u", "e"];
-const BALISES = /(<\/?[abceiknpsu](?: [^<>]*)?>)/;
-const BALISE = /^<(\/?)([abceiknpsu])(?: ([^<>]*))?>$/;
+const ORDRE: Marque[] = ["a", "m", "p", "s", "k", "c", "b", "n", "i", "u", "e"];
+const BALISES = /(<\/?[abceikmnpsu](?: [^<>]*)?>)/;
+const BALISE = /^<(\/?)([abceikmnpsu])(?: ([^<>]*))?>$/;
 
 const memes = (une: Marques, autre: Marques) => ORDRE.every((marque) => une[marque] === autre[marque]);
 
@@ -58,7 +59,15 @@ function baliser({ texte, marques }: Passage) {
 }
 
 export const assembler = (passages: Passage[]) => reunir(passages).map(baliser).join("");
-export const propre = (texte: string) => texte.replace(/[\s\u200b]+/g, " ").trim();
+/** Retour à la ligne forcé à l'intérieur d'un paragraphe. */
+export const RETOUR = "\u2028";
+const INSECABLES = /\u00a0(?![\d%:;!?€»])/g;
+export const propre = (texte: string) =>
+  texte
+    .replaceAll("\u200b", "")
+    .replace(INSECABLES, " ")
+    .replace(/[^\S\u2028\u00a0]+/g, " ")
+    .trim();
 export const brut = (texte: string) => texte.replace(new RegExp(BALISES, "g"), "");
 export const vide = (texte: string) => !brut(texte).trim();
 
@@ -70,8 +79,12 @@ export const marquesDe = (noeud: Node | null): Marques => {
 
 /** Relit une zone modifiée à l'écran sous sa forme enregistrée. */
 export function relire(zone: Node): string {
-  const noeuds = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT);
+  const noeuds = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   const passages: Passage[] = [];
-  while (noeuds.nextNode()) passages.push({ texte: (noeuds.currentNode as Text).data, marques: marquesDe(noeuds.currentNode) });
+  while (noeuds.nextNode()) {
+    const { currentNode: noeud } = noeuds;
+    const texte = noeud instanceof Text ? noeud.data : noeud.nodeName === "BR" ? RETOUR : "";
+    passages.push({ texte, marques: marquesDe(noeud) });
+  }
   return propre(assembler(passages));
 }

@@ -3,7 +3,7 @@
 import json
 import re
 
-BALISE = re.compile(r"</?[abceiknpsu](?: [^<>]*)?>|\u00ad")
+BALISE = re.compile(r"</?[abceikmnpsu](?: [^<>]*)?>|\u00ad")
 CV_MAXIMUM = 9_000
 APPORTS_MAXIMUM = 3_000
 

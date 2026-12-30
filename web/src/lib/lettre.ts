@@ -18,12 +18,15 @@ export const ALIGNEMENTS = { gauche: "À gauche", centre: "Centré", droite: "À
 export type Role = keyof typeof ROLES;
 export type Alignement = keyof typeof ALIGNEMENTS;
 export type Puce = Partial<{ signe: string; x: number; y: number; taille: number; couleur: string }>;
+/** Forme dessinée, en points. */
+export type Trace = { d: string; fond?: string; bord?: string; epais?: number };
 export type Lettre = Partial<{
   police: Police;
   taille: number;
   couleur: string;
   fond: string;
   gras: boolean;
+  demi: boolean;
   italique: boolean;
   souligne: boolean;
   capitales: boolean;
@@ -40,6 +43,7 @@ export type Lettre = Partial<{
   epais: number;
   ecart: number;
   puce: Puce;
+  traces: Trace[];
 }>;
 export type Reglages = Record<string, Lettre>;
 
@@ -54,15 +58,16 @@ const CALAGES: Record<Alignement, [CSSProperties["textAlign"], string]> = {
 export const points = (valeur?: number) => (valeur === undefined ? undefined : `calc(var(--pt) * ${valeur})`);
 const selon = <T>(choix: boolean | undefined, oui: T, non: T) => (choix === undefined ? undefined : choix ? oui : non);
 
-const ecrire = ({ police, taille, couleur, gras, italique, souligne, capitales, approche, interligne }: Lettre): CSSProperties => ({
+const ecrire = ({ police, taille, couleur, gras, demi, italique, souligne, capitales, approche, interligne }: Lettre): CSSProperties => ({
   fontFamily: police && famille(police),
   fontSize: points(taille),
   color: couleur,
-  fontWeight: selon(gras, 700, 400),
+  fontWeight: selon(gras, demi ? 600 : 700, 400),
   fontStyle: selon(italique, "italic", "normal"),
   textDecoration: selon(souligne, "underline", "none"),
   textTransform: selon(capitales, "uppercase", "none"),
   letterSpacing: approche === undefined ? undefined : `${approche}em`,
+  ...(approche && { "--approche": `${approche}em` }),
   lineHeight: interligne,
 });
 

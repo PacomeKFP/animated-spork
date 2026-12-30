@@ -72,11 +72,11 @@
   }
   .icone {
     display: inline-block;
-    height: 0.95em;
-    margin-right: var(--icone-ecart, 0.42em);
-    color: var(--icone-couleur, var(--accent));
+    height: var(--puce-taille, 0.95em);
+    margin-right: var(--puce-x, 0.42em);
+    color: var(--puce-couleur, var(--accent));
     fill: currentcolor;
-    vertical-align: -0.1em;
+    vertical-align: var(--puce-y, -0.1em);
   }
   &:is([data-contact="colonne"], [data-contact="droite"]) .coordonnees {
     display: flex;

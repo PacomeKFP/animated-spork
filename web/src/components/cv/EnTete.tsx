@@ -1,8 +1,9 @@
-import { memo, useContext } from "react";
+import { type CSSProperties, memo, useContext } from "react";
 import Coordonnees from "@/components/cv/Coordonnees";
+import Dessins from "@/components/cv/Dessins";
 import Texte from "@/components/cv/Texte";
 import { type ChampEntete, type Entete, RANGS } from "@/lib/cv";
-import { enCss } from "@/lib/lettre";
+import { enCss, points } from "@/lib/lettre";
 import { useMise } from "@/lib/mise";
 import { Redaction } from "@/lib/redaction";
 
@@ -39,14 +40,21 @@ function Rang({ entete, champs, premier }: { entete: Entete; champs: ChampEntete
   );
 }
 
+const encadrer = ({ x, y, l, h, rond }: NonNullable<Entete["cadre"]>): CSSProperties => ({
+  position: "absolute",
+  ...{ left: points(x), top: points(y), width: points(l), height: points(h) },
+  borderRadius: rond ? "50%" : 0,
+});
+
 function EnTete({ entete }: { entete: Entete }) {
   const { style, lettre } = useMise();
-  const { rangs = RANGS, photo, photoGauche, reglages } = entete;
+  const { rangs = RANGS, photo, photoGauche, cadre, reglages } = entete;
   const premier = rangs.findIndex((rang) => rang.some((champ) => champ === "titre" || champ === "nom"));
-  const portrait = photo && <img src={photo} alt="" style={enCss(reglages?.photo)} />;
+  const portrait = photo && <img src={photo} alt="" style={style.gabarit && cadre ? encadrer(cadre) : enCss(reglages?.photo)} />;
   const aDroite = style.contact === "droite" && <Coordonnees entete={entete} />;
   return (
     <header data-rubrique="entete" style={enCss(lettre("entete" as never, reglages?.entete))}>
+      <Dessins traces={reglages?.entete?.traces} />
       {photoGauche && portrait}
       <div className="identite">
         {rangs.map((rang, position) =>
