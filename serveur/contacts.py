@@ -17,6 +17,7 @@ CADRE = re.compile(r"responsable|manager|direct|head|lead|chef", re.I)
 JOUR = 86_400
 RECHERCHES_PAR_JOUR = 40
 MEILLEURES = 10
+AUCUN = {"date": 0, "liste": [], "ecartes": []}
 
 
 def verifier(offre, trouvees, regle):
@@ -29,7 +30,7 @@ def verifier(offre, trouvees, regle):
 
 
 def lire(stockage, cle, court):
-    return stockage.lire("personnes", cle, "contacts", court, defaut={"date": 0, "liste": [], "ecartes": []})
+    return stockage.lire("personnes", cle, "contacts", court, defaut=AUCUN)
 
 
 def completer(stockage, cle, court, contacts, **reste):
@@ -74,13 +75,18 @@ def ecarter(stockage, cle, court, contact):
     stockage.ecrire("personnes", cle, "contacts", court, valeur=actuels | reste)
 
 
-def lister(stockage, cle, offre):
+def classer(offre, garde):
     """Contacts d'une offre, du lien le plus fort au plus faible."""
-    garde = lire(stockage, cle, offre["id"][:8])
     uniques = {contact["id"]: contact for contact in reversed([*citer(offre), *garde["liste"]]) if contact["id"] not in garde["ecartes"]}
     return {"date": garde["date"], "liste": sorted(reversed(uniques.values()), key=lambda contact: ORDRE.index(contact["genre"]))}
 
 
+def lister(stockage, cle, offre):
+    return classer(offre, lire(stockage, cle, offre["id"][:8]))
+
+
 def montrer(stockage, cle, contenu):
-    trouves = {offre["id"][:8]: lister(stockage, cle, offre) for offre in contenu["offres"]}
+    """Ne lit que les fichiers qui existent : la plupart des offres n'ont pas encore de recherche."""
+    gardes = {court: lire(stockage, cle, court) for court in stockage.lister("personnes", cle, "contacts")}
+    trouves = {offre["id"][:8]: classer(offre, gardes.get(offre["id"][:8], AUCUN)) for offre in contenu["offres"]}
     return {court: contacts for court, contacts in trouves.items() if contacts["date"] or contacts["liste"]}
