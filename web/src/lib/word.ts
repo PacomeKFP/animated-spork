@@ -4,7 +4,7 @@ import { type Groupe, grouper, rangees } from "@/lib/groupes";
 import { brut } from "@/lib/riche";
 import { completer } from "@/lib/themes";
 import { COLLEES, cellule, fondDe, type Marges, PAGE, PEU, tableau, tableauDe } from "@/lib/wordCases";
-import { enTete } from "@/lib/wordEntete";
+import { enTete, fondEntete, photoPosee } from "@/lib/wordEntete";
 import { demiPoints, police, type StyleWord } from "@/lib/wordLettres";
 import { type Encre, etape, intitule, numerotation, rubrique, TAILLES, vide } from "@/lib/wordTextes";
 
@@ -19,11 +19,20 @@ function marges({ gabarit }: StyleWord, zone: "entete" | "corps" | "cote", haut:
   return { haut: sommet * VINGTIEMES, gauche: gauche * VINGTIEMES, droite: droite * VINGTIEMES };
 }
 
+/** Colonnes égales, ou celles du CV importé. */
+function repartirLargeur({ grille }: Section, utile: number, colonnes: number) {
+  if (grille?.length !== colonnes - 1) return Array.from({ length: colonnes }, () => Math.floor(utile / colonnes));
+  const premieres = grille.map((largeur) => Math.round(largeur * VINGTIEMES));
+  return [...premieres, Math.max(PEU, Math.round(utile - premieres.reduce((somme, largeur) => somme + largeur, 0)))];
+}
+
 /** Contenu d'une rubrique réparti sur plusieurs colonnes, comme à l'écran. */
 function repartir(section: Section, style: StyleWord, encre: Encre, colonnes: number) {
-  const largeurs = Array.from({ length: colonnes }, () => Math.floor((encre.utile ?? 0) / colonnes));
-  const cellules = section.elements.map((element) => cellule(etape(element, section, style, { ...encre, enCase: true }), largeurs[0], COLLEES));
-  while (cellules.length % colonnes) cellules.push(cellule([], largeurs[0], COLLEES));
+  const largeurs = repartirLargeur(section, encre.utile ?? 0, colonnes);
+  const cellules = section.elements.map((element, rang) =>
+    cellule(etape(element, section, style, { ...encre, enCase: true, utile: largeurs[rang % colonnes] }), largeurs[rang % colonnes], COLLEES),
+  );
+  while (cellules.length % colonnes) cellules.push(cellule([], largeurs[cellules.length % colonnes], COLLEES));
   const rangees = Array.from({ length: cellules.length / colonnes }, (_, rang) => cellules.slice(rang * colonnes, (rang + 1) * colonnes));
   return [...(section.titre ? [intitule(section, style, encre)] : []), tableauDe(rangees, largeurs)];
 }
@@ -54,12 +63,15 @@ function enColonnes(cv: CvDocument, style: StyleWord, { corps, cote }: Groupe, s
   const blocs = enRangees(style);
   const encreCote = { sombre, etroite: true, cote: true, utile: large - bords.gauche - bords.droite };
   const encreCorps = { utile: PAGE.largeur - large - bordsCorps.gauche - bordsCorps.droite };
-  const cellules = [
-    cellule([...(dansCote ? enTete(cv, style, encreCote) : []), ...blocs(cote, encreCote)], large, bords, fondDe(style.cote, style.teinte)),
-    cellule([...(dansCorps ? enTete(cv, style, encreCorps) : []), ...blocs(corps, encreCorps)], PAGE.largeur - large, bordsCorps),
-  ];
+  const coupe = style.disposition === "gauche" ? large : PAGE.largeur - large;
+  const photoEntre = (debut: number, fin: number) => (seul ? photoPosee(cv, style, debut / VINGTIEMES, fin / VINGTIEMES) : []);
+  const [aGauche, aDroite] = [photoEntre(0, coupe), photoEntre(coupe, PAGE.largeur)];
+  const [photoCote, photoCorps] = style.disposition === "gauche" ? [aGauche, aDroite] : [aDroite, aGauche];
+  const contenuCote = [...photoCote, ...(dansCote ? enTete(cv, style, encreCote) : []), ...blocs(cote, encreCote)];
+  const contenuCorps = [...photoCorps, ...(dansCorps ? enTete(cv, style, encreCorps) : []), ...blocs(corps, encreCorps)];
+  const cellules = [cellule(contenuCote, large, bords, fondDe(style.cote, style.teinte)), cellule(contenuCorps, PAGE.largeur - large, bordsCorps)];
   const largeurs = [large, PAGE.largeur - large];
-  const hauteur = seul ? PAGE.hauteur - (dansCote || dansCorps ? 100 : 3000) : 0;
+  const hauteur = seul ? PAGE.hauteur - PEU - (dansCote || dansCorps ? 40 : 2900) : 0;
   return style.disposition === "gauche" ? tableau(cellules, largeurs, hauteur) : tableau(cellules.toReversed(), largeurs.toReversed(), hauteur);
 }
 
@@ -70,8 +82,8 @@ function composer(cv: CvDocument, style: StyleWord): ISectionOptions["children"]
   const pleine = (sections: Section[]) => tableau([cellule(enRangees(style)(sections, { utile }), PAGE.largeur, { ...bords, haut: 0 })], [PAGE.largeur]);
   const colonnes = ["gauche", "droite"].includes(style.disposition);
   const interne = colonnes && ["cote", "corps"].includes(style.entete);
-  const fond = fondDe(style.entete, style.teinte);
-  const contenu = enTete(cv, style, { sombre: style.entete === "bandeau", utile });
+  const fond = fondEntete(cv, style);
+  const contenu = [...photoPosee(cv, style, 0, PAGE.largeur), ...enTete(cv, style, { sombre: style.entete === "bandeau", utile })];
   const tete = tableau([cellule(contenu, PAGE.largeur, marges(style, "entete", MARGE * 0.7), fond)], [PAGE.largeur]);
   const suite = groupes.flatMap((groupe) => {
     if (groupe.bande) return [pleine([groupe.bande]), vide()];
@@ -96,11 +108,14 @@ const SANS_MARGE = { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 
 function mettreEnPage(cv: CvDocument, style: StyleWord): ISectionOptions {
   const size = { width: PAGE.largeur, height: PAGE.hauteur };
   const colonnes = ["gauche", "droite"].includes(style.disposition);
-  if (colonnes || fondDe(style.entete, style.teinte)) return { properties: { page: { size, margin: SANS_MARGE } }, children: composer(cv, style) };
+  if (colonnes || fondEntete(cv, style)) return { properties: { page: { size, margin: SANS_MARGE } }, children: composer(cv, style) };
   const { haut, gauche, droite } = marges(style, "corps", MARGE * 0.7);
   const encre = { utile: PAGE.largeur - gauche - droite };
   const margin = { ...SANS_MARGE, top: haut, bottom: MARGE * 0.7, left: gauche, right: droite };
-  return { properties: { page: { size, margin } }, children: [...enTete(cv, style, encre), ...enRangees(style)(enFile(cv.sections), encre), vide()] };
+  return {
+    properties: { page: { size, margin } },
+    children: [...photoPosee(cv, style, 0, PAGE.largeur), ...enTete(cv, style, encre), ...enRangees(style)(enFile(cv.sections), encre), vide()],
+  };
 }
 
 /** CV en Word : mêmes textes, couleurs, tailles et colonnes, avec les polices présentes sur la plupart des ordinateurs. */

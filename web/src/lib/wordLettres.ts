@@ -1,7 +1,7 @@
-import { AlignmentType, ExternalHyperlink, type IParagraphOptions, type IRunOptions, TextRun } from "docx";
+import { AlignmentType, ExternalHyperlink, type IParagraphOptions, type IRunOptions, type ParagraphChild, TextRun } from "docx";
 import type { Lettre } from "@/lib/lettre";
 import type { Police } from "@/lib/polices";
-import { analyser, type Marques } from "@/lib/riche";
+import { analyser, type Marques, RETOUR } from "@/lib/riche";
 import type { Style } from "@/lib/styles";
 
 const COURANTES: Partial<Record<Police, string>> = {
@@ -49,8 +49,9 @@ export const enWord = ({ police: nom, taille, couleur, gras, italique, souligne,
     allCaps: capitales,
   });
 
-export const enParagraphe = ({ aligne, avant, apres, interligne }: Lettre): Partial<IParagraphOptions> =>
+export const enParagraphe = ({ aligne, avant, apres, interligne, retrait, puce }: Lettre): Partial<IParagraphOptions> =>
   definis({
+    indent: retrait ? { left: vingtiemes(retrait), hanging: puce?.x === undefined ? undefined : vingtiemes(retrait - puce.x) } : undefined,
     alignment: aligne && CALAGES[aligne],
     spacing:
       avant === undefined && apres === undefined && interligne === undefined
@@ -71,9 +72,9 @@ const marquer = ({ b, n, i, u, c, e, k, s, p }: Marques, style: StyleWord): IRun
 
 /** Découpe « texte <b>gras</b> » en morceaux mis en forme, liens compris. */
 export function morceler(texte: string, style: StyleWord, base: IRunOptions, lien?: string) {
-  return analyser(texte.replaceAll("\u00ad", "")).map(({ texte: text, marques }) => {
-    const morceau = new TextRun({ ...base, ...marquer(marques, style), text });
+  return analyser(texte.replaceAll("\u00ad", "")).flatMap(({ texte: passage, marques }): ParagraphChild[] => {
+    const lignes = passage.split(RETOUR).map((text, rang) => new TextRun({ ...base, ...marquer(marques, style), text, break: rang ? 1 : undefined }));
     const adresse = marques.a ?? lien;
-    return adresse ? new ExternalHyperlink({ link: adresse, children: [morceau] }) : morceau;
+    return adresse ? [new ExternalHyperlink({ link: adresse, children: lignes })] : lignes;
   });
 }

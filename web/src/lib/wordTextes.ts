@@ -1,5 +1,5 @@
 import { AlignmentType, BorderStyle, type IRunOptions, LevelFormat, Paragraph, TabStopType, TextRun } from "docx";
-import { type Element, FORMES, type Section } from "@/lib/cv";
+import { type Element, FORMES, NUE, type Section } from "@/lib/cv";
 import type { Lettre, Role } from "@/lib/lettre";
 import { lettreDe } from "@/lib/mise";
 import { FORMES_DE_THEME } from "@/lib/styles";
@@ -11,6 +11,8 @@ export type Encre = { sombre?: boolean; etroite?: boolean; cote?: boolean; enCas
 /** Tailles par défaut en points, les mêmes qu'à l'écran. */
 export const TAILLES = { grand: 22.5, moyen: 14.6, disponibilite: 9.1, coordonnees: 8.4, rubrique: 10.9, intitule: 9, dates: 8.1, lieu: 8.25, texte: 8.55 };
 const BORD = 10700;
+/** Blanc entre deux textes écrits sur la même ligne. */
+const ENTRE = "        ";
 
 export const vide = () => new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 20, lineRule: "exact" } });
 export const teinteDe = (sombre: boolean | undefined, couleur?: string) => (sombre ? "FFFFFF" : couleur);
@@ -31,37 +33,45 @@ export function intitule({ titre, reglages }: Section, style: StyleWord, { sombr
   });
 }
 
-/** Une ligne avec sa date calée à droite. */
+/** Une ligne avec sa date calée à droite, ou à gauche dans un CV importé dont les dates forment une colonne. */
 function ligneDatee(gauche: Ligne, dates: Ligne | null, style: StyleWord, encre: Encre) {
   const [lettre, lettreDate] = [gauche, dates].map((ligne) => (ligne ? lettreDe(style, ligne.role, encre.cote, ligne.reglage) : {}));
   const droite = [{ type: TabStopType.RIGHT, position: encre.utile || BORD }];
   const date = dates?.texte ? [new TextRun({ text: "\t" }), ...morceler(dates.texte, style, { ...dates.base, ...enWord(lettreDate, style) })] : [];
-  const children = [...morceler(gauche.texte, style, { ...gauche.base, ...enWord(lettre, style) }), ...date];
-  return new Paragraph({ keepNext: !encre.enCase, tabStops: droite, spacing: { before: gauche.after }, ...enParagraphe(lettre), children });
+  const texte = morceler(gauche.texte, style, { ...gauche.base, ...enWord(lettre, style) });
+  const options = { keepNext: !encre.enCase, spacing: { before: gauche.after }, ...enParagraphe(lettre) };
+  if (!style.gabarit || style.parcours !== "dates" || !lettre.retrait) return new Paragraph({ ...options, tabStops: droite, children: [...texte, ...date] });
+  const place = Math.round(lettre.retrait * 20);
+  const children = [...date.slice(1), new TextRun({ text: "\t" }), ...texte];
+  return new Paragraph({ ...options, tabStops: [{ type: TabStopType.LEFT, position: place }], indent: { left: place, hanging: place }, children });
 }
 
-function ecrits({ lignes, reglages }: Element, puces: boolean, style: StyleWord, { sombre, cote }: Encre) {
-  const lettre = lettreDe(style, puces ? "puces" : "texte", cote, reglages?.lignes);
-  const base = { font: police(style.police), size: demiPoints(TAILLES.texte, style), color: teinteDe(sombre), ...enWord(lettre, style) };
-  const reference = lettre.puce?.signe ?? style.puces;
-  return lignes.filter(Boolean).map(
-    (ligne) =>
-      new Paragraph({
-        spacing: { after: 20 },
-        ...enParagraphe({ ...lettre, avant: lettre.entre }),
-        numbering: puces ? { reference: `puce-${reference}`, level: 0 } : undefined,
-        children: morceler(ligne, style, base),
-      }),
-  );
+function ecrits({ lignes, reglages }: Element, { forme, colonnes }: Section, style: StyleWord, { sombre, cote }: Encre) {
+  const { puces } = FORMES[forme];
+  const lettres = [lettreDe(style, puces ? "puces" : "texte", cote, reglages?.lignes), lettreDe(style, "texte", cote, reglages?.nues)];
+  const remplies = colonnes === 0 ? [lignes.filter(Boolean).join(ENTRE)] : lignes.filter(Boolean);
+  return remplies.map((ligne, rang) => {
+    const nue = ligne.startsWith(NUE);
+    const lettre = lettres[nue && puces ? 1 : 0];
+    const base = { font: police(style.police), size: demiPoints(TAILLES.texte, style), color: teinteDe(sombre), ...enWord(lettre, style) };
+    return new Paragraph({
+      spacing: { after: 20 },
+      ...enParagraphe({ ...lettre, avant: rang ? lettre.entre : lettres[0].avant }),
+      numbering: puces && !nue ? { reference: `puce-${lettre.puce?.signe ?? style.puces}`, level: 0 } : undefined,
+      children: morceler(nue ? ligne.slice(1) : ligne, style, base),
+    });
+  });
 }
 
 export function etape(element: Element, section: Section, style: StyleWord, encre: Encre) {
-  const { titre, dates, lieu, reglages } = element;
+  const { titre, dates, lieu, droite, reglages } = element;
   const forme = FORMES[section.forme];
   const base = { font: police(style.police), color: teinteDe(encre.sombre) };
   const [grand, petit, tailleDate] = [TAILLES.intitule, TAILLES.lieu, TAILLES.dates].map((taille) => demiPoints(taille, style));
   const date: Ligne | null = forme.dates && dates ? { texte: dates, role: "dates", reglage: reglages?.dates, base: { ...base, size: tailleDate } } : null;
   const surLieu = style.dates === "lieu";
+  const complement: Ligne | null = droite ? { texte: droite, role: "dates", reglage: reglages?.droite, base: { ...base, size: tailleDate } } : null;
+  const [boutTitre, boutLieu] = surLieu ? [complement, date] : [date, complement];
   const tete = { texte: titre, role: "intitule", reglage: reglages?.titre, base: { ...base, size: grand, bold: true }, after: 90 } as const;
   const place = {
     texte: lieu,
@@ -71,9 +81,9 @@ export function etape(element: Element, section: Section, style: StyleWord, encr
     after: 0,
   } as const;
   return [
-    ...(forme.titre && (titre || (date && !surLieu)) ? [ligneDatee(tete, surLieu ? null : date, style, encre)] : []),
-    ...(forme.dates && (lieu || (date && surLieu)) ? [ligneDatee(place, surLieu ? date : null, style, encre)] : []),
-    ...ecrits(element, forme.puces, style, encre),
+    ...(forme.titre && (titre || boutTitre) ? [ligneDatee(tete, boutTitre, style, encre)] : []),
+    ...(forme.dates && (lieu || boutLieu) ? [ligneDatee(place, boutLieu, style, encre)] : []),
+    ...ecrits(element, section, style, encre),
   ];
 }
 
