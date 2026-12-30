@@ -62,6 +62,17 @@ def test_les_lieux_voulus_se_lisent_dans_la_recherche(objectif, nombre):
     assert len(lecture.zones("", objectif)) == nombre
 
 
+def test_la_ville_se_lit_au_milieu_des_icones():
+    entete = "Awa Diop\n/phone 06 12 34 56 78 ✉ awa@exemple.fr /map-marker-alt Villetaneuse (93)"
+    assert lecture.lire(entete)["identite"]["lieu"] == "Villetaneuse, Seine-Saint-Denis (93)"
+
+
+def test_les_lieux_voulus_se_lisent_aussi_dans_un_recit():
+    recit = "J'ai fait un stage à Grenoble. Je cherche un stage de six mois à Lyon ou à Paris, pourquoi pas chez Orange."
+    assert len(lecture.lire(recit)["points"]) == 2
+    assert len(lecture.lire(recit, "Un stage à Nantes")["points"]) == 1
+
+
 @pytest.mark.parametrize(
     ("titre", "attendu"),
     [

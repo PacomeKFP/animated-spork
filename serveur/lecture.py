@@ -10,6 +10,9 @@ from serveur.textes import simplifier
 NOTIONS = Path(__file__).parent / "reperes" / "notions.txt"
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 TELEPHONE = re.compile(r"(?:\+\d{2}\s?|\b0)\d(?:[\s.-]?\d{2}){4}\b")
+# Icônes d'un CV telles qu'un PDF les rend en texte : un symbole, ou le nom du dessin comme « /map-marker-alt ».
+PICTOGRAMMES = re.compile(r"/[a-z]+(?:-[a-z]+)*(?=\s)|[\u2190-\u2bff\ue000-\uf8ff\U0001f300-\U0001faff]")
+SOUHAITS = re.compile(r"\b(?:re)?cherch|\bsouhait|\bvoudr|\baimerai|\bmobil|\bidéal", re.I)
 LINKEDIN = re.compile(r"(?:www\.)?linkedin\.com/in/[\w%-]+", re.I)
 ETUDES = [
     (8, r"\bdoctorat\b|\bph ?d\b"),
@@ -63,15 +66,20 @@ def niveau_anglais(texte):
 
 def chercher_lieu(texte):
     for ligne in texte.splitlines()[:14]:
-        for partie in re.split(r"[|·•,;/]|\s{3,}| - ", ligne):
+        for partie in re.split(r"[|·•,;/]|\s{3,}| - ", PICTOGRAMMES.sub("|", ligne)):
             lieu = partie.strip()
             if 2 < len(lieu) < 40 and lieu[:1].isalnum() and not re.search(r"@|http|\d[\s.]\d\d[\s.]", lieu) and (trouve := situer(lieu)) and trouve["nom"]:
                 return nommer(lieu)
     return ""
 
 
+def relever_souhaits(texte):
+    """Phrases où la personne dit ce qu'elle cherche, pour qui n'a pas écrit d'objectif à part."""
+    return " ".join(phrase for phrase in re.split(r"(?<=[.!?])\s+|\n", texte) if SOUHAITS.search(phrase))
+
+
 def zones(lieu, objectif):
-    noms = re.findall(r"[A-ZÉÎ][\w'’]+(?:[ -](?:(?:de|du|des|la|le|les|en|sur|sous)[ -])?[A-ZÉÎ][\w'’]+)*", objectif)
+    noms = re.findall(r"(?<!chez )\b[A-ZÉÎ][\w'’]+(?:[ -](?:(?:de|du|des|la|le|les|en|sur|sous)[ -])?[A-ZÉÎ][\w'’]+)*", objectif)
     voulues = [chercher("Paris" if "France" in nom else nom) for nom in noms]
     return [commune["point"] for commune in [situer(lieu) if lieu else None, *voulues] if commune and commune["point"]]
 
@@ -91,6 +99,6 @@ def lire(texte, objectif=""):
         "notions": relever(f"{texte}\n{objectif}"),
         "etudes": niveau(ETUDES, simple, 3),
         "anglais": niveau_anglais(texte),
-        "points": zones(lieu, objectif),
+        "points": zones(lieu, objectif or relever_souhaits(texte)),
         "passages": passages(texte) or [f"{objectif} {texte}"[:300]],
     }
