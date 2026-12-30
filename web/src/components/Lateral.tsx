@@ -10,33 +10,56 @@ import { usePreference } from "@/lib/preference";
 const Replie = createContext(false);
 const GRAND_ECRAN = 1536;
 
-type PropsEntree = { nom: string; Icone: LucideIcon; total?: number; actif: boolean; choisir: () => void };
+type PropsEntree = { nom: string; court?: string; Icone: LucideIcon; total?: number; attente?: number; actif: boolean; choisir: () => void };
 
-export function Entree({ nom, Icone, total, actif, choisir }: PropsEntree) {
-  const replie = useContext(Replie);
-  const bouton = (
+const Pastille = ({ nombre }: { nombre: number }) => (
+  <span className="min-w-4.5 rounded-full bg-argile px-1 text-center text-[0.6875rem] leading-4.5 font-medium text-white tabular-nums">{nombre}</span>
+);
+
+/** Menu replié : une icône et un mot dessous. */
+function Vignette({ nom, court = nom, Icone, total, attente, actif, choisir }: PropsEntree) {
+  return (
+    <Infobulle nom={total === undefined ? nom : `${nom}, ${total}`} cote="right">
+      <button
+        type="button"
+        aria-pressed={actif}
+        aria-label={nom}
+        onClick={choisir}
+        className={cn(
+          "relative flex w-full flex-none flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 transition-colors",
+          actif ? "bg-papier shadow-douce" : "text-douce hover:bg-papier/60 hover:text-encre",
+        )}
+      >
+        <Icone className={cn("size-4.5", actif && "text-argile")} aria-hidden />
+        <span className="text-[0.6875rem] leading-tight">{court}</span>
+        {!!attente && (
+          <span className="absolute -top-1 -right-0.5">
+            <Pastille nombre={attente} />
+          </span>
+        )}
+      </button>
+    </Infobulle>
+  );
+}
+
+export function Entree(props: PropsEntree) {
+  const { nom, Icone, total, attente, actif, choisir } = props;
+  if (useContext(Replie)) return <Vignette {...props} />;
+  return (
     <button
       type="button"
       aria-pressed={actif}
-      aria-label={replie ? nom : undefined}
       onClick={choisir}
       className={cn(
         "flex min-h-10 w-full flex-none items-center gap-3 rounded-2xl px-3.5 text-left text-[0.9375rem] transition-colors",
-        replie && "size-11 justify-center px-0",
         actif ? "bg-papier font-medium shadow-douce" : "text-douce hover:bg-papier/60 hover:text-encre",
       )}
     >
       <Icone className={cn("size-4.5 flex-none", actif && "text-argile")} aria-hidden />
-      {!replie && <span className="flex-1 leading-tight">{nom}</span>}
-      {!replie && total !== undefined && <span className="text-[0.8125rem] tabular-nums opacity-70">{total}</span>}
+      <span className="flex-1 leading-tight">{nom}</span>
+      {total !== undefined && <span className="text-[0.8125rem] tabular-nums opacity-70">{total}</span>}
+      {!!attente && <Pastille nombre={attente} />}
     </button>
-  );
-  return replie ? (
-    <Infobulle nom={total === undefined ? nom : `${nom}, ${total}`} cote="right">
-      {bouton}
-    </Infobulle>
-  ) : (
-    bouton
   );
 }
 
@@ -97,11 +120,12 @@ export default function Lateral({ sousTitre, children }: Props) {
     <>
       <Tiroir sousTitre={sousTitre}>{children}</Tiroir>
       <Replie value={replie}>
-        <aside className={cn("hidden flex-none flex-col gap-5 transition-[width] duration-300 ease-out lg:flex", replie ? "w-14 items-center" : "w-58")}>
+        <aside className={cn("hidden flex-none flex-col gap-5 transition-[width] duration-300 ease-out lg:flex", replie ? "w-18 items-center" : "w-58")}>
           <Marque sousTitre={sousTitre} reduite={replie} />
           <div className={cn("defile flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto pb-2", replie && "items-center")}>{children}</div>
           <Entree
             nom={replie ? "Déplier le menu" : "Replier le menu"}
+            court="Déplier"
             Icone={replie ? PanelLeftOpen : PanelLeftClose}
             actif={false}
             choisir={() => replier(!replie)}

@@ -1,6 +1,7 @@
 import CartePrincipale from "@/components/moncv/CartePrincipale";
 import { CarteLibre, CarteOffre } from "@/components/moncv/Cartes";
 import Importer from "@/components/moncv/Importer";
+import Page from "@/components/ui/page";
 import { lireCv, useClasseur } from "@/lib/classeur";
 import type { CvDocument } from "@/lib/cv";
 import type { Profil } from "@/lib/donnees";
@@ -14,7 +15,7 @@ export default function Bibliotheque({ profil, principal, ouvrir, ouvrirOffre }:
   const libres = useClasseur();
   const retouchees = profil.offres.filter(({ id }) => lireCv(`cv-${id}`));
   return (
-    <main className="min-h-0 min-w-0 flex-1 animate-in overflow-y-auto pb-8 duration-300 fade-in-0">
+    <Page>
       <div className="mx-auto max-w-6xl space-y-8">
         <CartePrincipale principal={principal} offres={profil.offres.length} retouchees={retouchees.length} ouvrir={ouvrir} />
         <section className="space-y-4">
@@ -37,6 +38,6 @@ export default function Bibliotheque({ profil, principal, ouvrir, ouvrirOffre }:
           </section>
         )}
       </div>
-    </main>
+    </Page>
   );
 }

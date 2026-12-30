@@ -11,15 +11,16 @@ import Lateral, { Entree, Groupe } from "@/components/Lateral";
 import Marque from "@/components/Marque";
 import { Button } from "@/components/ui/button";
 import { Champ } from "@/components/ui/champs";
+import Page from "@/components/ui/page";
 import { type Tableau, useTableau } from "@/lib/admin";
 
 const PAGES = {
   personnes: { nom: "Personnes", Icone: Users },
   plateformes: { nom: "Plateformes", Icone: Globe },
-  themes: { nom: "Thèmes de CV", Icone: Palette },
-  ia: { nom: "Modèle d'IA", Icone: Bot },
+  themes: { nom: "Thèmes de CV", court: "Thèmes", Icone: Palette },
+  ia: { nom: "Modèle d'IA", court: "Modèle", Icone: Bot },
 };
-type Page = keyof typeof PAGES;
+type Volet = keyof typeof PAGES;
 
 function Connexion({ erreur }: { erreur: string }) {
   const [cle, setCle] = useState("");
@@ -41,19 +42,19 @@ function Connexion({ erreur }: { erreur: string }) {
   );
 }
 
-function Navigation({ page, choisir }: { page: Page; choisir: (page: Page) => void }) {
+function Navigation({ page, choisir }: { page: Volet; choisir: (page: Volet) => void }) {
   return (
     <Lateral sousTitre="Administration">
       <Groupe titre="Administration">
-        {Object.entries(PAGES).map(([cle, { nom, Icone }]) => (
-          <Entree key={cle} nom={nom} Icone={Icone} actif={cle === page} choisir={() => choisir(cle as Page)} />
+        {Object.entries(PAGES).map(([cle, entree]) => (
+          <Entree key={cle} {...entree} actif={cle === page} choisir={() => choisir(cle as Volet)} />
         ))}
       </Groupe>
     </Lateral>
   );
 }
 
-const VUES: Record<Page, (props: { tableau: Tableau; recharger: () => Promise<void> }) => ReactNode> = {
+const VUES: Record<Volet, (props: { tableau: Tableau; recharger: () => Promise<void> }) => ReactNode> = {
   personnes: ({ tableau, recharger }) => <Personnes personnes={tableau.personnes} rythme={tableau.rythme} recharger={recharger} />,
   plateformes: ({ tableau, recharger }) => (
     <>
@@ -67,7 +68,7 @@ const VUES: Record<Page, (props: { tableau: Tableau; recharger: () => Promise<vo
 
 export default function Admin() {
   const { tableau, erreur, recharger } = useTableau();
-  const [page, choisir] = useState<Page>("personnes");
+  const [page, choisir] = useState<Volet>("personnes");
   if (!tableau) return erreur ? <Connexion erreur={location.hash.length > 1 ? erreur : ""} /> : null;
   const Vue = VUES[page];
   return (
@@ -77,11 +78,11 @@ export default function Admin() {
         {page === "themes" ? (
           <Vue tableau={tableau} recharger={recharger} />
         ) : (
-          <main key={page} className="min-h-0 min-w-0 flex-1 animate-in overflow-y-auto pb-6 duration-300 fade-in-0">
+          <Page key={page}>
             <div className="mx-auto max-w-5xl space-y-5">
               <Vue tableau={tableau} recharger={recharger} />
             </div>
-          </main>
+          </Page>
         )}
       </div>
     </Tooltip.Provider>

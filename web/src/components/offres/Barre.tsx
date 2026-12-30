@@ -8,22 +8,16 @@ export type Page = "offres" | "cv" | "parcours" | "agent";
 type Props = { profil: Profil; recherche: Recherche; suivi: Suivi; page: Page; aller: (page: Page) => void; modifier: (morceau: Partial<Recherche>) => void };
 
 const ICONES: Record<Statut, LucideIcon> = { etudier: Compass, preparer: PenLine, postule: CheckCircle2, ecarte: CircleSlash };
+const COURTS: Partial<Record<Statut, string>> = { preparer: "En cours" };
 
 function Statuts({ profil: { offres }, recherche, suivi, page, modifier }: Props) {
   const compter = (statut: string) => offres.filter(({ id }) => (suivi[id] ?? "etudier") === statut).length;
-  const surOffres = page === "offres";
+  const lie = (statut: Statut | "") => ({ actif: page === "offres" && recherche.statut === statut, choisir: () => modifier({ statut }) });
   return (
     <Groupe titre="Mes offres">
-      <Entree nom="Toutes" Icone={Layers} total={offres.length} actif={surOffres && !recherche.statut} choisir={() => modifier({ statut: "" })} />
+      <Entree nom="Toutes" court="Offres" Icone={Layers} total={offres.length} {...lie("")} />
       {(Object.keys(STATUTS) as Statut[]).map((cle) => (
-        <Entree
-          key={cle}
-          nom={STATUTS[cle]}
-          Icone={ICONES[cle]}
-          total={compter(cle)}
-          actif={surOffres && recherche.statut === cle}
-          choisir={() => modifier({ statut: cle })}
-        />
+        <Entree key={cle} nom={STATUTS[cle]} court={COURTS[cle]} Icone={ICONES[cle]} total={compter(cle)} {...lie(cle)} />
       ))}
     </Groupe>
   );
@@ -53,8 +47,8 @@ export default function Barre(props: Props) {
     <Lateral sousTitre={props.profil.nom}>
       <Groupe titre="Mon espace">
         <Entree nom="Mes CV" Icone={FileText} actif={props.page === "cv"} choisir={() => props.aller("cv")} />
-        <Entree nom="Mon parcours" Icone={NotebookPen} actif={props.page === "parcours"} choisir={() => props.aller("parcours")} />
-        <Entree nom="Mon agent" Icone={Bot} total={questions.length || undefined} actif={props.page === "agent"} choisir={() => props.aller("agent")} />
+        <Entree nom="Mon parcours" court="Parcours" Icone={NotebookPen} actif={props.page === "parcours"} choisir={() => props.aller("parcours")} />
+        <Entree nom="Mon agent" court="Agent" Icone={Bot} attente={questions.length} actif={props.page === "agent"} choisir={() => props.aller("agent")} />
       </Groupe>
       <Statuts {...props} />
       <Metiers {...props} />
