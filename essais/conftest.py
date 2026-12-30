@@ -9,7 +9,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
-from serveur import annonces, api, assortiment, notation, preparation, recits, sens, tri
+from serveur import annonces, api, assortiment, ecriture, notation, preparation, recits, sens, tri
 from serveur.stockage import Stockage
 from serveur.textes import simplifier
 
@@ -87,6 +87,6 @@ def site(tmp_path, monkeypatch):
         "lancer": lambda cle, collee=None: preparation.preparer(stockage, cle, modele, 10, collee),
         "ranger": lambda cle: recits.ranger(stockage, cle, modele),
         "transcrire": lambda octets: f"{len(octets)} octets entendus",
-        "rediger": lambda cle, identifiant: preparation.rediger_une(stockage, cle, modele, identifiant),
+        "rediger": lambda cle, identifiant: ecriture.ecrire_demandee(stockage, cle, modele, identifiant),
     }
     return TestClient(api.creer(stockage, pages, lambda _: modele, agent="https://agent.exemple", **travaux))

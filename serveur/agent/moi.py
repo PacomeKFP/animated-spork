@@ -2,8 +2,10 @@
 
 from contextvars import ContextVar
 from functools import cached_property
+from typing import Annotated
 
 from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import Field
 
 from serveur.notes import lire_note, poser_note
 from serveur.principal import PRINCIPAL, lire_cv_offre, lire_principal
@@ -11,6 +13,7 @@ from serveur.recits import rassembler
 from serveur.taches import fusionner
 
 MOI = ContextVar("moi")
+Identifiant = Annotated[str, Field(description="Identifiant donné par lister_offres")]
 STATUTS = {"etudier": "à étudier", "preparer": "en préparation", "postule": "postulée", "ecarte": "écartée"}
 
 

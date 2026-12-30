@@ -7,8 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from serveur import formulaires, questions
-from serveur.agent.moi import MOI
-from serveur.agent.offres import Identifiant
+from serveur.agent.moi import MOI, Identifiant
 
 
 class Champ(BaseModel):

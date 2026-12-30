@@ -90,10 +90,10 @@ def reperer(cle):
 
 @app.function(image=calcul, timeout=600, max_containers=3, scaledown_window=10, **commun)
 def rediger(cle, identifiant):
-    from serveur.preparation import rediger_une
+    from serveur.ecriture import ecrire_demandee
 
     stockage = ouvrir()
-    rediger_une(stockage, cle, moteur(stockage), identifiant)
+    ecrire_demandee(stockage, cle, moteur(stockage), identifiant)
 
 
 @app.function(image=calcul, timeout=600, max_containers=3, scaledown_window=10, **commun)

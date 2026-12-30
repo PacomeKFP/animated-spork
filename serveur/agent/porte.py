@@ -11,7 +11,7 @@ from mcp.types import ToolAnnotations
 from starlette.concurrency import run_in_threadpool
 
 from serveur import cles
-from serveur.agent import candidature, cv, offres
+from serveur.agent import candidature, contacts, cv, offres
 from serveur.agent.consignes import CONSIGNES
 from serveur.agent.moi import MOI, Moi
 from serveur.coffre import desceller
@@ -21,7 +21,7 @@ LECTURE = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 ECRITURE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 LECTEURS = [offres.lister_offres, offres.lire_offre, cv.lire_cv, cv.voir_cv, cv.lire_parcours]
 AUTEURS = [
-    *(offres.suivre_offre, offres.chercher_contacts, offres.proposer_contact, offres.proposer_offre),
+    *(offres.suivre_offre, contacts.chercher_contacts, contacts.proposer_contact, offres.proposer_offre),
     *(cv.modifier_cv, cv.noter_parcours, candidature.noter_page, candidature.poser_questions),
 ]
 

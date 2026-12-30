@@ -6,20 +6,18 @@ from itertools import batched
 from serveur import catalogue, personnes
 from serveur.annonces import annonce
 from serveur.dossier import ebaucher
+from serveur.ecriture import ecrire_premiers
 from serveur.espace import Espace
 from serveur.fiches import interroger, lire_annonces, presenter
 from serveur.plateformes import actives
 from serveur.recherche import fouiller
-from serveur.redaction import rediger
 from serveur.sens import moyenne
 from serveur.suivi import securiser
-from serveur.taches import terminer
 from serveur.textes import contient
 from serveur.tri import classer, deviner_mots, filtrer, panacher
 
 LOT = 12
 PRETRI = 700
-AVANCE = 7
 
 
 class Preparation(Espace):
@@ -81,23 +79,10 @@ class Preparation(Espace):
         if not entiere and not collee:
             self.chercher(self.maximum - self.maximum // 2, "metiers")
         personnes.confirmer(self.stockage, self.cle)
-        self.ecrire_textes()
+        ecrire_premiers(self)
         self.enregistrer()
         self.suivre("pret", "Annonce ajoutée" if collee else f"{len(self.contenu['offres'])} offres, {self.lues} annonces parcourues")
 
 
 def preparer(stockage, cle, generer, maximum, collee=None):
     securiser(stockage, cle, lambda: Preparation(stockage, cle, generer, maximum).derouler(collee))
-
-
-def rediger_une(stockage, cle, generer, identifiant):
-    """Réveiller le modèle coûte plus que d'écrire : il prépare en même temps les textes des offres les plus proches."""
-    stockage.actualiser()
-    textes = {}
-    try:
-        espace = Espace(stockage, cle, generer, 0)
-        demandee = [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant]
-        offres = {offre["id"]: offre for offre in demandee + espace.en_attente(AVANCE)}
-        textes = rediger(generer, list(offres.values()), espace.texte, espace.contenu, espace.principal())
-    finally:
-        terminer(stockage, cle, identifiant[:8], textes)
