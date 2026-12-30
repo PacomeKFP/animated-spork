@@ -34,7 +34,7 @@ function hauteur(zone: HTMLElement, position: number) {
 
 /** Écarte les mots d'une ligne, ou les remet comme avant quand « mots » vaut zéro. */
 function espacer(zone: HTMLElement, coupe: Coupe, mots: number) {
-  marquer(zone, coupe, ({ m: _, ...marques }) => (mots ? { ...marques, m: String(mots) } : marques));
+  marquer(zone, coupe, (marques) => ({ ...marques, m: mots ? String(mots) : undefined }));
   for (const passage of zone.querySelectorAll<HTMLElement>("[data-marques]")) {
     const { m } = JSON.parse(passage.dataset.marques ?? "{}");
     passage.style.wordSpacing = m ? `${m}em` : "";

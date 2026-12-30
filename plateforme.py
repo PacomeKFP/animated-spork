@@ -36,7 +36,16 @@ def avec_sens(moteur):
     return ajouter_serveur(base.uv_pip_install("numpy", moteur, "tokenizers<1", "huggingface_hub").run_function(installer_sens))
 
 
+def installer_voix():
+    import onnx_asr
+
+    onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3", quantization="int8")
+
+
 calcul, calcul_gpu = avec_sens("onnxruntime"), avec_sens("onnxruntime-gpu[cuda,cudnn]")
+voix = ajouter_serveur(
+    modal.Image.debian_slim(python_version="3.13").uv_pip_install("onnx-asr[hub]==0.13.*", "onnxruntime", "numpy", "av").run_function(installer_voix)
+)
 commun = {"volumes": {DONNEES: volume}, "secrets": [secret]}
 
 
@@ -72,11 +81,26 @@ def rediger(cle, identifiant):
 
 
 @app.function(image=calcul, timeout=600, max_containers=3, scaledown_window=10, **commun)
-def habiller(cle):
-    from serveur.apparence import affiner
+def ranger(cle):
+    from serveur.recits import ranger as derouler
 
     stockage = ouvrir()
-    affiner(stockage, cle, moteur(stockage))
+    derouler(stockage, cle, moteur(stockage))
+
+
+@app.cls(image=voix, cpu=4, memory=(2048, 6144), timeout=120, max_containers=3, scaledown_window=60)
+class Dictee:
+    @modal.enter()
+    def charger(self):
+        from serveur.voix import charger
+
+        self.modele = charger()
+
+    @modal.method()
+    def transcrire(self, octets):
+        from serveur.voix import transcrire
+
+        return transcrire(self.modele, octets)
 
 
 @app.function(image=calcul, timeout=1800, scaledown_window=5, **commun)
@@ -155,5 +179,5 @@ def poursuivre_collecte():
 def web():
     from serveur.api import creer
 
-    travaux = {"lancer": preparer, "rediger": rediger, "habiller": habiller, "collecter": actualiser_catalogue}
-    return creer(ouvrir(), "/pages", moteur, **{nom: travail.spawn for nom, travail in travaux.items()})
+    travaux = {"lancer": preparer, "rediger": rediger, "ranger": ranger, "collecter": actualiser_catalogue}
+    return creer(ouvrir(), "/pages", moteur, transcrire=Dictee().transcrire.remote, **{nom: travail.spawn for nom, travail in travaux.items()})

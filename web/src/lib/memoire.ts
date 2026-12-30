@@ -52,6 +52,16 @@ export function ouvrir(personne: string, distantes: Record<string, Fiche>) {
   return [...fiches].filter(([cle, { date }]) => date > (distantes[cle]?.date ?? 0)).map(([cle]) => cle);
 }
 
+/** Notes changées ailleurs, par un autre appareil ou un agent, pendant que l'espace est ouvert. */
+export function accueillir(distantes: Record<string, Fiche>) {
+  for (const [cle, fiche] of Object.entries(distantes)) {
+    if (enAttente.has(cle) || fiche.date <= (fiches.get(cle)?.date ?? 0)) continue;
+    poser(cle, fiche);
+    valeurs.delete(cle);
+  }
+  prevenir();
+}
+
 function sauver(cle: string) {
   clearTimeout(enAttente.get(cle));
   enAttente.delete(cle);

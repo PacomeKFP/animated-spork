@@ -1,5 +1,6 @@
-"""Assortiment du CV à chaque offre par similarité : métier, compétences, ordre des réalisations."""
+"""Assortiment du CV à chaque offre par similarité : métier, ordre des réalisations et des compétences."""
 
+from serveur.documents import lister_faits, reperer
 from serveur.intitules import alleger, intituler
 from serveur.lecture import relever
 from serveur.sens import encoder, retenir
@@ -12,42 +13,33 @@ def saluer(offre, faits, nom):
     return raccourcir(base, 300)
 
 
-def ordonner(cv, lignes, rangs):
-    familles = [famille["experiences"] for famille in cv["familles"].values()]
-    if any(experiences != familles[0] for experiences in familles):
-        return {}
-    return {nom: [lignes[rang][1] for rang in rangs if lignes[rang][0] == nom] for nom, _, _ in lignes}
+def classer(proximites):
+    return [int(rang) for rang in (-proximites).argsort(kind="stable")]
 
 
-def aplatir(cv):
-    premiere = next(iter(cv["familles"].values()))["experiences"]
-    return [(nom, rang, ligne) for nom, liste in premiere.items() for rang, ligne in enumerate(liste)]
-
-
-def adapter(offre, contenu, lignes, famille, savoirs, proximites):
+def adapter(offre, contenu, famille, ordre, faits):
     cv, analyse = contenu["cv"], contenu["analyses"][offre["id"][:8]]
-    rangs = sorted(range(len(lignes)), key=lambda rang: -proximites[rang])
-    faits = [lignes[rang][2] for rang in rangs if len(lignes[rang][2]) < 190][:2]
+    profils = [cv["familles"][famille].get("profil"), *(autre.get("profil") for autre in cv["familles"].values())]
     analyse |= {
         "famille": famille,
         "titre_cv": analyse["titre_cv"] if analyse.get("intitule") else intituler(offre["titre"], cv["familles"][famille]["nom"]),
-        "cles": [list(cv["competences"])[rang] for rang in (-savoirs).argsort()[:5]],
         "forces": analyse["forces"][:1] + faits,
-        "ordre": ordonner(cv, lignes, rangs),
-        "profil": cv["familles"][famille].get("profil") or next(filter(None, (autre.get("profil") for autre in cv["familles"].values())), ""),
+        "ordre": ordre,
+        "profil": next(filter(None, profils), ""),
         "message": saluer(offre, faits, contenu["nom"]),
         "redige": False,
     }
 
 
-def assortir(contenu, offres):
-    cv = contenu["cv"]
-    if not cv or not offres:
+def assortir(contenu, offres, principal):
+    if not contenu["cv"] or not offres:
         return
-    lignes, familles = aplatir(cv), list(cv["familles"])
+    familles, groupes = contenu["cv"]["familles"], reperer(principal)
+    faits = [fait for fait in lister_faits(principal) if len(fait) < 190] or [""]
     demandes = encoder([f"{offre['titre']}. {', '.join(relever(offre['description']))}" for offre in offres])
-    metiers = demandes @ retenir(*[cv["familles"][nom]["nom"] for nom in familles]).T
-    savoirs = demandes @ retenir(*[f"{savoir['titre']} : {savoir['texte']}" for savoir in cv["competences"].values()]).T
-    faits = demandes @ retenir(*[ligne for _, _, ligne in lignes] or ["vide"]).T
+    metiers = demandes @ retenir(*[famille["nom"] for famille in familles.values()]).T
+    proches = demandes @ retenir(*faits).T
+    ordres = {cle: demandes @ retenir(*textes).T for cle, textes in groupes.items()}
     for rang, offre in enumerate(offres):
-        adapter(offre, contenu, lignes, familles[int(metiers[rang].argmax())], savoirs[rang], faits[rang])
+        ordre = {cle: classer(notes[rang]) for cle, notes in ordres.items()}
+        adapter(offre, contenu, list(familles)[int(metiers[rang].argmax())], ordre, [faits[i] for i in classer(proches[rang])[:2] if faits[i]])

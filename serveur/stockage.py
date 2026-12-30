@@ -60,5 +60,6 @@ class Stockage:
 
     def supprimer(self, *morceaux):
         with self.verrou:
+            self.chemin(*morceaux).unlink(missing_ok=True)
             shutil.rmtree(self.chemin(*morceaux).with_suffix(""), ignore_errors=True)
             self.valider()

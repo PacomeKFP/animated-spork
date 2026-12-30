@@ -28,32 +28,45 @@ def ebaucher(fiche, lu, texte, mots):
     return {"nom": fiche["nom"], "accord": fiche["accord"], "identite": lu["identite"]} | communs
 
 
-def composer_cv(recu, orientation, lu, texte):
-    lignes = {f"e{rang}": [sobre(ligne) for ligne in experience.lignes] for rang, experience in enumerate(recu.experiences)}
-    commune = {"experiences": lignes, "projets": [projet.model_dump() for projet in recu.projets], "competences": []}
+def nommer_familles(familles):
+    return {cle(famille.nom): {"nom": famille.nom, "profil": sobre(famille.profil)} for famille in familles}
+
+
+def composer_cv(recu, nom, familles, lu, texte):
     calculee = {nom: valeur for nom, valeur in lu["identite"].items() if valeur}
     identite = recu.identite.model_dump() | calculee
-    return recu.model_dump(include={"disponibilite", "formation", "certifications", "langues"}) | {
-        "identite": identite | {"lieu": nommer(identite["lieu"])},
+    return recu.model_dump(include={"disponibilite", "projets", "formation", "certifications", "langues"}) | {
+        "identite": identite | {"nom": nom, "lieu": nommer(identite["lieu"])},
         "atouts": ", ".join(atout.strip() for atout in recu.atouts.split(",") if contient(texte, atout)),
-        "experiences": [experience.model_dump(exclude={"lignes"}) | {"cle": f"e{rang}"} for rang, experience in enumerate(recu.experiences)],
+        "experiences": [experience.model_dump() | {"lignes": [sobre(ligne) for ligne in experience.lignes]} for experience in recu.experiences],
         "competences": {cle(competence.titre): competence.model_dump() for competence in recu.competences},
-        "familles": {cle(famille.nom): commune | {"nom": famille.nom, "profil": sobre(famille.profil)} for famille in orientation.familles},
+        "familles": nommer_familles(familles),
     }
 
 
+def presenter(texte, fiche):
+    return f"<accord>{fiche['accord']}</accord>\n<objectif>{fiche['objectif'] or 'non précisé'}</objectif>\n<cv>\n{texte[:CV_MAXIMUM]}\n</cv>"
+
+
 def constituer(generer, texte, fiche, lu):
-    source = f"<accord>{fiche['accord']}</accord>\n<objectif>{fiche['objectif'] or 'non précisé'}</objectif>\n<cv>\n{texte[:CV_MAXIMUM]}\n</cv>"
+    source = presenter(texte, fiche)
     with ThreadPoolExecutor(2) as equipe:
         lecture = equipe.submit(repondre_un, generer, LECTURE, source, CvLu)
         orientation = equipe.submit(repondre_un, generer, ORIENTATION, source, Orientation).result()
         recu = lecture.result()
+    nom = fiche["nom"] if fiche["sans_cv"] else recu.identite.nom or fiche["nom"]
     return {
-        "nom": recu.identite.nom or fiche["nom"],
+        "nom": nom,
         "quete": orientation.quete,
         "recherche": orientation.recherche.model_dump(),
-        "cv": composer_cv(recu, orientation, lu, texte),
+        "cv": composer_cv(recu, nom, orientation.familles, lu, texte),
     }
+
+
+def reorienter(generer, texte, fiche, cv):
+    """Nouvelle recherche avec le même parcours : seuls les métiers visés et les mots cherchés changent."""
+    orientation = repondre_un(generer, ORIENTATION, presenter(texte, fiche), Orientation)
+    return {"quete": orientation.quete, "recherche": orientation.recherche.model_dump(), "cv": cv | {"familles": nommer_familles(orientation.familles)}}
 
 
 def completer_profils(generer, contenu, texte):

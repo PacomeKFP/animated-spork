@@ -1,41 +1,39 @@
-import { useMemo } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import Atelier from "@/components/editeur/Atelier";
-import Partage from "@/components/editeur/Partage";
-import APropos from "@/components/moncv/APropos";
-import Choisir from "@/components/moncv/Choisir";
-import { useClasseur } from "@/lib/classeur";
-import { type Cv, composerPrincipal } from "@/lib/cv";
+import Bibliotheque from "@/components/moncv/Bibliotheque";
+import { Button } from "@/components/ui/button";
+import { lireCv, PRINCIPAL, useClasseur } from "@/lib/classeur";
+import type { CvDocument } from "@/lib/cv";
 import type { Profil } from "@/lib/donnees";
-import { type Edition, partager, useDocument } from "@/lib/edition";
+import { partager, useDocument } from "@/lib/edition";
 
-function Diffuser({ edition: { cv, propose, partager: diffuser } }: { edition: Edition }) {
-  const modifiees = cv.sections.filter((section) => !propose.sections.includes(section) && section.id !== "profil");
-  const { nom, coordonnees, photo } = cv.entete;
+type Props = { profil: Profil; principal: CvDocument };
+
+/** Un CV de la bibliothèque ouvert dans l'éditeur. */
+function Ouvert({ profil, principal, cle, fermer }: Props & { cle: string; fermer: () => void }) {
+  const nom = useClasseur().find((dossier) => dossier.cle === cle)?.nom ?? "CV principal";
+  const [propose] = useState(() => (cle === PRINCIPAL ? principal : (lireCv(cle) ?? principal)));
+  const document = useDocument(cle, propose);
+  const commun = cle === PRINCIPAL ? { partager: (morceau: Parameters<typeof partager>[1]) => partager(profil, morceau) } : {};
   return (
-    <Partage
-      nom="Reprendre dans les CV des offres"
-      precision={`${["L'en-tête", "le thème", ...modifiees.map(({ titre }) => titre)].join(", ")} : ces éléments remplaceront ceux de tous les CV, qui gardent leur métier visé et leur profil.`}
-      partager={() => diffuser?.({ entete: { nom, coordonnees, photo }, sections: modifiees, style: cv.style })}
+    <Atelier
+      edition={{ ...document, ...commun, propose, contrat: "stage", themes: profil.themes }}
+      titre={nom}
+      fichier={nom}
+      avant={
+        <Button genre="nu" taille="moyen" onClick={fermer}>
+          <ArrowLeft /> Mes CV
+        </Button>
+      }
     />
   );
 }
 
-function Classeur({ profil, source }: { profil: Profil; source: Cv }) {
-  const propose = useMemo(() => composerPrincipal(source, profil.style), [source, profil.style]);
-  const classeur = useClasseur(propose);
-  const { cle, nom } = classeur.actif;
-  const document = useDocument(cle, propose);
-  const edition: Edition = { ...document, propose, contrat: "stage", themes: profil.themes, partager: (morceau) => partager(profil, morceau) };
-  const contenu = (
-    <div className="space-y-5">
-      <APropos cv={edition.cv} />
-      <Diffuser edition={edition} />
-    </div>
-  );
-  return <Atelier key={cle} edition={edition} titre={<Choisir classeur={classeur} />} fichier={nom} extra={{ nom: "Moi", contenu }} depart="extra" />;
-}
-
-export default function MesCv({ profil }: { profil: Profil }) {
-  if (profil.cv) return <Classeur profil={profil} source={profil.cv} />;
-  return <p className="carte m-auto p-7 text-douce">Ton CV s'affichera ici dès qu'il sera prêt.</p>;
+export default function MesCv({ profil, ouvrirOffre }: { profil: Profil; ouvrirOffre: (id: string) => void }) {
+  const [cle, ouvrir] = useState("");
+  const { principal } = profil;
+  if (!principal) return <p className="carte m-auto p-7 text-douce">Ton CV s'affichera ici dès qu'il sera prêt.</p>;
+  if (cle) return <Ouvert key={cle} profil={profil} principal={principal} cle={cle} fermer={() => ouvrir("")} />;
+  return <Bibliotheque profil={profil} principal={principal} ouvrir={ouvrir} ouvrirOffre={ouvrirOffre} />;
 }

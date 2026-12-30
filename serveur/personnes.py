@@ -3,10 +3,15 @@
 import secrets
 import time
 
-from serveur.apparence import lire_style
+from serveur import recits
 from serveur.coffre import nouveau_jeton
+from serveur.notes import lister_notes
+from serveur.principal import installer, proposer
 from serveur.taches import fusionner, montrer_taches
-from serveur.textes import lire_cv
+
+ACCUEIL = "accueil"
+JOUR = 86_400
+DEPARTS_PAR_JOUR = 6
 
 
 def attendre(stockage, cle, etape="lecture", detail="Démarrage"):
@@ -14,14 +19,51 @@ def attendre(stockage, cle, etape="lecture", detail="Démarrage"):
     stockage.ecrire("personnes", cle, "etat", valeur=etat)
 
 
-def creer(stockage, nom_fichier, octets, objectif, accord):
-    texte = lire_cv(nom_fichier, octets)
+def deposer(stockage, cle, cv):
+    """Range le texte du CV, le fichier d'origine et, pour un PDF, le document qui le reproduit."""
+    stockage.ecrire("personnes", cle, "source", valeur={"fichier": cv["nom"], "texte": cv["texte"]})
+    stockage.ecrire("personnes", cle, "fichier", valeur={"nom": cv["nom"], "octets": cv["octets"]})
+    installer(stockage, cle, cv["document"])
+
+
+def creer(stockage, nom, objectif, accord, cv=None, recit=""):
+    """Un espace part d'un CV, d'un récit ou des deux ; sans rien, la personne commence elle-même depuis son lien."""
     cle = secrets.token_hex(6)
-    stockage.ecrire("personnes", cle, "source", valeur={"fichier": nom_fichier, "texte": texte})
-    attendre(stockage, cle)
-    fiche = {"nom": nom_fichier.rsplit(".", 1)[0], "objectif": objectif, "accord": accord, "jeton": nouveau_jeton(), "cree": time.time()}
+    if cv:
+        deposer(stockage, cle, cv)
+    if recit:
+        recits.ajouter(stockage, cle, recit)
+    attendre(stockage, cle, *(() if cv or recit else (ACCUEIL, "En attente de la personne")))
+    fiche = {"nom": nom, "objectif": objectif, "accord": accord, "jeton": nouveau_jeton(), "cree": time.time()}
     stockage.ecrire("personnes", cle, "fiche", valeur=fiche)
     return cle
+
+
+def remplacer_cv(stockage, cle, cv):
+    """Nouveau CV : le parcours est relu et l'ancien CV principal laisse la place."""
+    deposer(stockage, cle, cv)
+    if contenu := stockage.lire("personnes", cle, "contenu"):
+        stockage.ecrire("personnes", cle, "contenu", valeur=contenu | {"cv": None})
+
+
+def viser(stockage, cle, objectif):
+    """Nouvelle recherche : métiers, mots et offres repartiront de cet objectif."""
+    fiche = stockage.lire("personnes", cle, "fiche")
+    departs = [instant for instant in fiche.get("departs", []) if instant > time.time() - JOUR]
+    if len(departs) >= DEPARTS_PAR_JOUR:
+        return False
+    if not stockage.lire("personnes", cle, "source") and not recits.lister(stockage, cle):
+        recits.ajouter(stockage, cle, objectif)
+    nouveautes = {"objectif": objectif or fiche["objectif"], "reorienter": True, "departs": [*departs, time.time()]}
+    stockage.ecrire("personnes", cle, "fiche", valeur=fiche | nouveautes)
+    return True
+
+
+def confirmer(stockage, cle):
+    """La nouvelle recherche a abouti."""
+    fiche = stockage.lire("personnes", cle, "fiche")
+    if fiche.pop("reorienter", None):
+        stockage.ecrire("personnes", cle, "fiche", valeur=fiche)
 
 
 def resumer(stockage, cle):
@@ -57,18 +99,20 @@ def renouveler(stockage, cle):
 
 
 def pouls(stockage, cle):
-    return {"etat": stockage.lire("personnes", cle, "etat"), "textes": montrer_taches(stockage, cle)}
+    lectures = [recit["id"] for recit in recits.lister(stockage, cle) if recit["etape"] == "lecture"]
+    return {"etat": stockage.lire("personnes", cle, "etat"), "textes": montrer_taches(stockage, cle), "lectures": lectures}
 
 
 def espace(stockage, cle):
-    notes = {nom: stockage.lire("personnes", cle, "notes", nom) for nom in stockage.lister("personnes", cle, "notes")}
     contenu = stockage.lire("personnes", cle, "contenu")
     if contenu:
         fusionner(stockage, cle, contenu)
     return pouls(stockage, cle) | {
         "cle": cle,
         "contenu": contenu,
-        "notes": notes,
+        "notes": lister_notes(stockage, cle),
         "themes": stockage.lire("themes", defaut=[]),
-        "style": lire_style(stockage, cle),
+        "principal": proposer(stockage, cle, contenu),
+        "recits": recits.lister(stockage, cle),
+        "objectif": stockage.lire("personnes", cle, "fiche")["objectif"],
     }

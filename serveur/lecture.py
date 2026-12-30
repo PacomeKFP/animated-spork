@@ -92,5 +92,5 @@ def lire(texte, objectif=""):
         "etudes": niveau(ETUDES, simple, 3),
         "anglais": niveau_anglais(texte),
         "points": zones(lieu, objectif),
-        "passages": passages(texte),
+        "passages": passages(texte) or [f"{objectif} {texte}"[:300]],
     }

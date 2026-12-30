@@ -887,4 +887,6 @@ export const THEMES: Theme[] = Object.entries(GENRES).flatMap(([genre, lignes]) 
 );
 
 /** Complète un style enregistré, sans ajouter d'icônes aux CV faits avant leur arrivée. */
-export const completer = (style: Partial<Style>): Style => ({ ...(THEMES.find(({ cle }) => cle === style.modele)?.style ?? BASE), icones: false, ...style });
+/** Un style enregistré avant l'ajout d'un réglage reçoit la valeur de son thème. */
+export const completer = (style: Partial<Style>): Style =>
+  style.modele ? { ...(THEMES.find(({ cle }) => cle === style.modele)?.style ?? BASE), icones: false, ...style } : { ...BASE, ...style };

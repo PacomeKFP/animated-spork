@@ -1,14 +1,14 @@
 import { ExternalLink, FilePlus, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import AjoutAnnonce from "@/components/admin/AjoutAnnonce";
-import StyleDuCv from "@/components/admin/StyleDuCv";
+import Reproduire from "@/components/admin/Reproduire";
 import Confirmation from "@/components/Confirmation";
 import Copier from "@/components/Copier";
 import Progression from "@/components/Progression";
 import { Outil } from "@/components/ui/champs";
 import { Monogramme, Puce } from "@/components/ui/reperes";
 import { enCours, type Personne as Fiche, useAction } from "@/lib/admin";
-import { donnerStyle } from "@/lib/apparence";
+import { reprendreCv } from "@/lib/importation";
 import { appeler, lienPersonnel } from "@/lib/session";
 
 type Props = { personne: Fiche; recharger: () => Promise<void> };
@@ -23,10 +23,10 @@ function Resume({ personne: { nom, quete, offres, postulees, etat } }: Pick<Prop
         <div className="flex flex-wrap gap-1.5">
           <Puce genre="lilas">{offres} offres</Puce>
           {postulees > 0 && <Puce genre="mousse">{postulees} postulées</Puce>}
-          {!enCours(etat) && !!etat.depuis && (
+          {["pret", "erreur"].includes(etat.etape) && !!etat.depuis && (
             <Puce>Recherche du {new Date(etat.depuis * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</Puce>
           )}
-          {etat.etape === "erreur" && <Puce genre="argile">{etat.detail}</Puce>}
+          {["erreur", "accueil"].includes(etat.etape) && <Puce genre={etat.etape === "erreur" ? "argile" : "mousse"}>{etat.detail}</Puce>}
         </div>
       </div>
     </div>
@@ -68,10 +68,12 @@ function Outils({ personne, recharger, coller }: Props & { coller: () => void })
       await recharger();
       return "";
     });
-  const habiller = (fichier: File) =>
+  const reproduire = (fichier: File) =>
     lancer(async () => {
-      await donnerStyle(personne.cle, fichier);
-      return "Style repris, sauf dans les CV déjà retouchés.";
+      const cv = await reprendreCv(fichier);
+      if (!cv) return "Ce PDF n'a pas pu être reproduit : son texte doit pouvoir se sélectionner.";
+      await appeler(`/api/admin/personnes/${personne.cle}/cv`, "PUT", cv);
+      return "Ce CV est maintenant la base de ses offres, sauf pour les CV déjà retouchés.";
     });
   const bloque = occupe || enCours(personne.etat);
   return (
@@ -80,13 +82,13 @@ function Outils({ personne, recharger, coller }: Props & { coller: () => void })
       <Outil nom="Ouvrir son espace" onClick={() => window.open(lienPersonnel(personne.jeton), "_blank", "noreferrer")}>
         <ExternalLink />
       </Outil>
-      <Outil nom="Chercher de nouvelles offres" disabled={bloque} onClick={agir("/actualiser", "POST")}>
+      <Outil nom="Chercher de nouvelles offres" disabled={bloque || personne.etat.etape === "accueil"} onClick={agir("/actualiser", "POST")}>
         <RefreshCw />
       </Outil>
       <Outil nom="Coller une annonce" disabled={bloque || !personne.offres} onClick={coller}>
         <FilePlus />
       </Outil>
-      <StyleDuCv occupe={occupe} choisir={habiller} />
+      <Reproduire occupe={occupe} choisir={reproduire} />
       <Prudents personne={personne} agir={agir} />
       {message && <p className="w-full text-sm">{message}</p>}
     </div>

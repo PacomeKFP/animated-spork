@@ -1,78 +1,108 @@
-import { LoaderCircle, Upload } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
+import Depot from "@/components/admin/Depot";
 import Dunes from "@/components/Dunes";
 import { Button } from "@/components/ui/button";
+import ChampParle from "@/components/ui/champparle";
 import { Champ, Choix } from "@/components/ui/champs";
+import Onglets from "@/components/ui/onglets";
 import { useAction } from "@/lib/admin";
-import { donnerStyle } from "@/lib/apparence";
+import { joindreCv } from "@/lib/importation";
 import { enOptions } from "@/lib/options";
 import { appeler } from "@/lib/session";
 
 const ACCORDS = enOptions({ neutre: "Neutre", féminin: "Féminin", masculin: "Masculin" });
+const MANIERES = { cv: "Avec un CV", recit: "Avec un récit" };
+const VIERGE = { nom: "", recit: "", objectif: "", accord: "neutre" };
+type Fiche = typeof VIERGE;
 
-async function envoyer(fichiers: File[], objectif: string, accord: string) {
-  const sansStyle: string[] = [];
-  for (const fichier of fichiers) {
-    const formulaire = new FormData();
-    formulaire.set("fichier", fichier);
-    formulaire.set("objectif", objectif);
-    formulaire.set("accord", accord);
-    const cle = await appeler<string>("/api/admin/personnes", "POST", formulaire).catch((echec: Error) => {
-      throw new Error(`${fichier.name} : ${echec.message}`);
-    });
-    await donnerStyle(cle, fichier).catch(() => sansStyle.push(fichier.name));
-  }
-  return sansStyle.length ? ` Thème standard pour ${sansStyle.join(", ")} : le style se relève sur un PDF lisible.` : "";
+const creer = (formulaire: FormData) => appeler<string>("/api/admin/personnes", "POST", formulaire);
+
+function remplir(champs: Partial<Fiche>) {
+  const formulaire = new FormData();
+  for (const [nom, valeur] of Object.entries(champs)) formulaire.set(nom, valeur);
+  return formulaire;
 }
 
-function Depot({ fichiers, choisir }: { fichiers: File[]; choisir: (fichiers: File[]) => void }) {
+/** Un espace par fichier ; un PDF garde sa mise en page exacte. */
+async function envoyer(fichiers: File[], { objectif, accord }: Fiche) {
+  const recomposes: string[] = [];
+  for (const fichier of fichiers) {
+    const formulaire = remplir({ objectif, accord });
+    if (!(await joindreCv(formulaire, fichier))) recomposes.push(fichier.name);
+    await creer(formulaire).catch((echec: Error) => {
+      throw new Error(`${fichier.name} : ${echec.message}`);
+    });
+  }
+  return recomposes.length ? ` Mise en page recomposée pour ${recomposes.join(", ")} : seul un PDF lisible se reproduit à l'identique.` : "";
+}
+
+type Props = { fiche: Fiche; noter: (morceau: Partial<Fiche>) => void };
+
+function Recit({ fiche, noter }: Props) {
   return (
-    <label
-      onDragOver={(evenement) => evenement.preventDefault()}
-      onDrop={(evenement) => {
-        evenement.preventDefault();
-        choisir([...evenement.dataTransfer.files]);
-      }}
-      className="flex min-h-28 cursor-pointer items-center gap-5 rounded-3xl border border-dashed border-lilas bg-papier/80 px-6 py-5 transition hover:bg-papier hover:shadow-douce"
-    >
-      <span className="grid size-13 flex-none place-items-center rounded-full bg-lilas-pale text-lilas-encre">
-        <Upload className="size-5" />
-      </span>
-      <span>
-        <span className="block font-medium">{fichiers.map(({ name }) => name).join(", ") || "Déposer un ou plusieurs CV"}</span>
-        <span className="block text-sm text-douce">Un espace par fichier PDF, DOCX ou TXT, avec le style du CV pour les PDF.</span>
-      </span>
-      <input type="file" multiple accept=".pdf,.docx,.txt" className="sr-only" onChange={({ target }) => choisir([...(target.files ?? [])])} />
-    </label>
+    <>
+      <Champ nom="Prénom et nom" valeur={fiche.nom} changer={(nom) => noter({ nom })} />
+      <ChampParle
+        grand
+        nom="Parcours et recherche"
+        valeur={fiche.recit}
+        changer={(recit) => noter({ recit })}
+        invite="Études, expériences, compétences, métier visé, lieu, dates, motivations"
+        aide="À écrire ou à dicter ensemble. Laisse vide pour que la personne se présente elle-même depuis son lien."
+      />
+    </>
   );
 }
 
-export default function Ajout({ recharger }: { recharger: () => Promise<void> }) {
-  const [fichiers, choisir] = useState<File[]>([]);
-  const [objectif, setObjectif] = useState("");
-  const [accord, setAccord] = useState("neutre");
+function Recherche({ fiche, noter }: Props) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+      <Champ
+        nom="Recherche visée"
+        valeur={fiche.objectif}
+        changer={(objectif) => noter({ objectif })}
+        invite="Stage de 6 mois en audit, Île-de-France, dès mars"
+      />
+      <Choix nom="Accord dans les textes" options={ACCORDS} valeur={fiche.accord} changer={(accord) => noter({ accord })} />
+    </div>
+  );
+}
+
+function useCreation(recharger: () => Promise<void>) {
+  const [maniere, choisir] = useState("cv");
+  const [fichiers, deposer] = useState<File[]>([]);
+  const [fiche, remplacer] = useState(VIERGE);
   const { occupe, message, lancer } = useAction();
-  const creer = () =>
+  const noter = (morceau: Partial<Fiche>) => remplacer((avant) => ({ ...avant, ...morceau }));
+  const parCv = maniere === "cv";
+  const ajouter = () =>
     lancer(async () => {
-      const remarque = await envoyer(fichiers, objectif, accord);
-      choisir([]);
-      setObjectif("");
+      const remarque = parCv ? await envoyer(fichiers, fiche) : await creer(remplir(fiche)).then(() => "");
+      deposer([]);
+      remplacer(VIERGE);
       await recharger();
       return `L'espace est créé et son lien fonctionne déjà.${remarque}`;
     });
+  const pret = parCv ? fichiers.length > 0 : fiche.nom.trim().length > 1;
+  return { maniere, choisir, fichiers, deposer, fiche, noter, occupe, message, ajouter, pret };
+}
+
+export default function Ajout({ recharger }: { recharger: () => Promise<void> }) {
+  const { maniere, choisir, fichiers, deposer, fiche, noter, occupe, message, ajouter, pret } = useCreation(recharger);
   return (
     <section className="carte relative overflow-hidden bg-lilas-pale p-6 pb-20">
       <Dunes />
       <div className="relative space-y-4">
-        <h2 className="font-rond text-2xl font-bold">Nouvelle personne</h2>
-        <Depot fichiers={fichiers} choisir={choisir} />
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
-          <Champ nom="Recherche visée" valeur={objectif} changer={setObjectif} invite="Stage de 6 mois en audit, Île-de-France, dès mars" />
-          <Choix nom="Accord dans les textes" options={ACCORDS} valeur={accord} changer={setAccord} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-rond text-2xl font-bold">Nouvelle personne</h2>
+          <Onglets nom="Point de départ" valeur={maniere} options={MANIERES} choisir={choisir} className="bg-papier/70" />
         </div>
+        {maniere === "cv" ? <Depot fichiers={fichiers} choisir={deposer} /> : <Recit fiche={fiche} noter={noter} />}
+        <Recherche fiche={fiche} noter={noter} />
         <div className="flex flex-wrap items-center gap-4">
-          <Button disabled={occupe || !fichiers.length} onClick={creer}>
-            {occupe && <LoaderCircle className="animate-spin" />} {occupe ? "Envoi du CV" : "Créer l'espace"}
+          <Button disabled={occupe || !pret} onClick={ajouter}>
+            {occupe && <LoaderCircle className="animate-spin" />} {occupe ? "Création de l'espace" : "Créer l'espace"}
           </Button>
           <p role="status" className="text-sm">
             {message}

@@ -5,11 +5,12 @@ from concurrent.futures import ThreadPoolExecutor
 from serveur.annonces import contrat_de, nommer_contrat
 from serveur.apports import enrichir
 from serveur.assortiment import assortir
-from serveur.dossier import completer_profils
+from serveur.dossier import completer_profils, constituer, reorienter
 from serveur.fiches import APERCU
 from serveur.intitules import a_reformuler, reformuler
 from serveur.lecture import lire
 from serveur.notation import noter_toutes
+from serveur.principal import lire_principal
 from serveur.redaction import rediger
 from serveur.suivi import suivre
 from serveur.taches import fusionner
@@ -23,14 +24,16 @@ INTITULE_SEUL = "Annonce à lire sur son site avant de postuler, seul son intitu
 class Espace:
     def __init__(self, stockage, cle, generer, maximum):
         self.stockage, self.cle, self.generer, self.maximum = stockage, cle, generer, maximum
-        self.fiche = {"accord": "neutre"} | stockage.lire("personnes", cle, "fiche")
-        self.texte = enrichir(stockage, cle, stockage.lire("personnes", cle, "source")["texte"])
+        source = stockage.lire("personnes", cle, "source", defaut={"texte": ""})["texte"]
+        self.fiche = {"accord": "neutre", "sans_cv": not source} | stockage.lire("personnes", cle, "fiche")
+        self.texte = enrichir(stockage, cle, source)
         self.contenu = stockage.lire("personnes", cle, "contenu")
         if self.contenu:
             fusionner(stockage, cle, self.contenu)
         self.lu = lire(self.texte, self.fiche["objectif"]) | {"raretes": stockage.lire("raretes", defaut={})}
         self.prets = {}
         self.neuf = not self.contenu or not self.contenu["cv"]
+        self.reoriente = self.neuf or bool(self.fiche.get("reorienter"))
 
     def suivre(self, *etat):
         suivre(self.stockage, self.cle, *etat)
@@ -38,9 +41,12 @@ class Espace:
     def enregistrer(self):
         self.stockage.ecrire("personnes", self.cle, "contenu", valeur=self.contenu)
 
+    def principal(self):
+        return lire_principal(self.stockage, self.cle, self.contenu)
+
     def vises(self):
         recherche = self.contenu["recherche"]
-        metiers = [famille["nom"] for famille in (self.contenu["cv"] or {}).get("familles", {}).values()]
+        metiers = [] if self.reoriente else [famille["nom"] for famille in self.contenu["cv"]["familles"].values()]
         return [texte for texte in [self.fiche["objectif"], *metiers, " ".join(recherche["mots"][:4]), *recherche["mots"][:6]] if texte]
 
     def convient(self, offre):
@@ -74,7 +80,8 @@ class Espace:
         nouvelles = {offre["id"] for offre in offres}
         self.contenu["analyses"] |= analyses
         self.contenu["offres"] = [offre for offre in self.contenu["offres"] if offre["id"] not in nouvelles] + offres
-        assortir(self.contenu, offres)
+        if not self.reoriente:
+            assortir(self.contenu, offres, self.principal())
         self.enregistrer()
 
     def ecrire_textes(self):
@@ -84,18 +91,26 @@ class Espace:
         self.suivre("textes", f"Adaptation aux {len(meilleures)} offres les plus proches")
         with ThreadPoolExecutor(1) as equipe:
             intitules = equipe.submit(self.intituler)
-            textes = rediger(self.generer, meilleures, self.texte, self.contenu)
+            textes = rediger(self.generer, meilleures, self.texte, self.contenu, self.principal())
             intitules.result()
         for court, texte in textes.items():
             analyses[court] |= texte
 
     def intituler(self):
+        """Un CV importé garde l'intitulé choisi par la personne tant qu'elle n'a pas demandé à l'adapter."""
         analyses = self.contenu["analyses"]
+        if self.principal().get("propre"):
+            return
         reformuler(self.generer, [offre for offre in self.contenu["offres"] if a_reformuler(offre, analyses[offre["id"][:8]])], self.contenu)
 
     def adaptables(self):
         analyses = self.contenu["analyses"]
-        return [offre for offre in self.contenu["offres"] if self.neuf or analyses.get(offre["id"][:8], {}).get("redige") is False]
+        return [offre for offre in self.contenu["offres"] if self.reoriente or analyses.get(offre["id"][:8], {}).get("redige") is False]
+
+    def constituer(self):
+        if self.neuf:
+            return constituer(self.generer, self.texte, self.fiche, self.lu)
+        return reorienter(self.generer, self.texte, self.fiche, self.contenu["cv"])
 
     def structurer(self, promesse):
         self.suivre("metiers", "Mise en forme du CV et choix des métiers")
@@ -103,5 +118,6 @@ class Espace:
             self.contenu |= promesse.result()
         else:
             completer_profils(self.generer, self.contenu, self.texte)
-        assortir(self.contenu, self.adaptables())
+        assortir(self.contenu, self.adaptables(), self.principal())
+        self.reoriente = False
         self.enregistrer()

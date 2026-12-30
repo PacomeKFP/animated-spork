@@ -2,14 +2,15 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
-from serveur import apparence, personnes, plateformes, reglages, rythme
+from serveur import personnes, plateformes, principal, reglages, rythme
 from serveur.acces import Donnees, Existante, admin
-from serveur.demandes import Annonce, Apparence
+from serveur.demandes import Annonce, Document
+from serveur.depot import CvDepose
 
 Accord = Annotated[Literal["féminin", "masculin", "neutre"], Form()]
-POIDS_MAXIMUM = 10_000_000
+RECIT_MINIMUM = 80
 routes = APIRouter(prefix="/api/admin", dependencies=[Depends(admin)])
 
 
@@ -26,28 +27,37 @@ def tableau(stockage: Donnees):
 
 
 @routes.post("/personnes")
-def ajouter(requete: Request, stockage: Donnees, fichier: UploadFile, objectif: Annotated[str, Form(max_length=600)] = "", accord: Accord = "neutre"):
-    octets = fichier.file.read(POIDS_MAXIMUM + 1)
-    if len(octets) > POIDS_MAXIMUM:
-        raise HTTPException(413, "Fichier trop lourd : 10 Mo maximum.")
-    try:
-        cle = personnes.creer(stockage, fichier.filename or "cv", octets, objectif, accord)
-    except ValueError as erreur:
-        raise HTTPException(422, str(erreur)) from erreur
-    except Exception as erreur:
-        raise HTTPException(422, "Ce fichier est illisible.") from erreur
-    requete.app.state.lancer(cle)
+def ajouter(
+    requete: Request,
+    stockage: Donnees,
+    cv: CvDepose,
+    nom: Annotated[str, Form(max_length=120)] = "",
+    recit: Annotated[str, Form(max_length=60_000)] = "",
+    objectif: Annotated[str, Form(max_length=3_000)] = "",
+    accord: Accord = "neutre",
+):
+    nom = nom.strip() or (cv["personne"] if cv else "")
+    if not nom:
+        raise HTTPException(422, "Donne le nom de la personne ou dépose son CV.")
+    if recit and len(recit.strip()) < RECIT_MINIMUM:
+        raise HTTPException(422, "Raconte un peu plus : quelques phrases sur le parcours et ce qui est recherché.")
+    cle = personnes.creer(stockage, nom, objectif, accord, cv, recit.strip())
+    if cv or recit:
+        requete.app.state.lancer(cle)
+    if recit:
+        requete.app.state.ranger(cle)
     return cle
 
 
-@routes.put("/personnes/{cle}/apparence")
-def habiller(requete: Request, stockage: Donnees, cle: Existante, demande: Apparence):
-    apparence.deposer(stockage, cle, demande.model_dump())
-    requete.app.state.habiller(cle)
+@routes.put("/personnes/{cle}/cv")
+def installer_cv(stockage: Donnees, cle: Existante, document: Document):
+    principal.installer(stockage, cle, document.model_dump())
 
 
 @routes.post("/personnes/{cle}/actualiser")
 def actualiser(requete: Request, stockage: Donnees, cle: Existante):
+    if stockage.lire("personnes", cle, "etat")["etape"] == personnes.ACCUEIL:
+        raise HTTPException(409, "Cette personne n'a pas encore présenté son parcours.")
     personnes.attendre(stockage, cle)
     requete.app.state.lancer(cle)
 

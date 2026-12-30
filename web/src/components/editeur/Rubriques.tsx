@@ -10,6 +10,7 @@ import { CADRE, type Cadre, FORMES, type Forme, type Section } from "@/lib/cv";
 import { dansSection, type Edition, type Recette } from "@/lib/edition";
 import { elargir, LARGEURS } from "@/lib/groupes";
 import { enOptions } from "@/lib/options";
+import { brut } from "@/lib/riche";
 
 type Props = { edition: Edition; ouverte: string; ouvrir: (id: string) => void };
 
@@ -58,11 +59,13 @@ function Reglages({ edition, section }: { edition: Edition; section: Section }) 
     <div className="space-y-4 px-2 pt-1 pb-5">
       <Disposition edition={edition} section={section} changer={changer} />
       {section.place === "libre" && <Encadrement cadre={section.cadre ?? CADRE} changer={(cadre) => changer({ cadre })} />}
-      <Partage
-        nom="Reprendre dans tous les CV"
-        precision={`« ${section.titre} » remplacera cette rubrique dans les CV de toutes les offres, textes adaptés compris.`}
-        partager={() => edition.partager?.({ sections: [section] })}
-      />
+      {edition.partager && (
+        <Partage
+          nom="Reprendre dans tous les CV"
+          precision={`« ${brut(section.titre)} » remplacera cette rubrique dans ton CV principal et dans les CV déjà retouchés.`}
+          partager={() => edition.partager?.({ sections: [section] })}
+        />
+      )}
     </div>
   );
 }

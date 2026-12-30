@@ -32,7 +32,7 @@ def test_un_cv_devient_un_espace(site):
     analyse = next(iter(contenu["analyses"].values()))
     assert {"Audit interne", "Excel"} <= set(analyse["presents"])
     assert "Gestion des risques" in analyse["absents"]
-    assert analyse["ordre"] == {"e0": [0]}
+    assert sorted(analyse["ordre"]["competences"]) == [0, 1, 2]
     assert contenu["cv"]["identite"]["lieu"] == "Les Ulis, Essonne (91)"
 
 
@@ -139,8 +139,10 @@ def test_la_personne_ne_relance_pas_deux_recherches_de_suite(site):
 
 def test_les_notes_de_la_personne_arrivent_au_modele(site):
     personne = ajouter(site)
-    note = {"json": json.dumps("J'ai aussi conduit un projet Kubernetes."), "date": 5}
-    assert site.put("/api/moi/notes/apropos", json=note, headers=entrer(personne)).status_code == 200
+    principal = site.get("/api/moi", headers=entrer(personne)).json()["principal"]
+    principal["sections"][0]["elements"][0]["lignes"].append("Projet <b>Kubernetes</b> mené seule.")
+    note = {"json": json.dumps(principal), "date": 5}
+    assert site.put("/api/moi/notes/cv-base", json=note, headers=entrer(personne)).status_code == 200
     stockage = site.app.state.stockage
     assert "Kubernetes" in apports.enrichir(stockage, stockage.lister("personnes")[0], "CV")
 
@@ -163,16 +165,6 @@ def test_le_rythme_relance_seulement_les_espaces_en_retard(site):
     stockage.ecrire("personnes", cle, "etat", valeur=etat | {"depuis": etat["depuis"] - 4 * rythme.JOUR})
     assert rythme.relancer_echues(stockage, relances.append) == 1
     assert relances == [cle]
-
-
-def test_le_style_du_cv_importe_devient_le_theme_par_defaut(site):
-    personne = ajouter(site)
-    assert site.get("/api/moi", headers=entrer(personne)).json()["style"] is None
-    demande = {"style": {"modele": "cv-importe", "titres": "nu", "largeur": 1}, "apercu": "data:image/jpeg;base64,AA", "choix": {"titres": ["nu", "souligne"]}}
-    chemin = f"/api/admin/personnes/{personne['cle']}/apparence"
-    assert site.put(chemin, json=demande, headers=entrer(personne)).status_code == 401
-    assert site.put(chemin, json=demande, headers=ADMIN).status_code == 200
-    assert site.get("/api/moi", headers=entrer(personne)).json()["style"] == {"modele": "cv-importe", "titres": "souligne", "largeur": 1}
 
 
 def fiche(numero, titre="Stage audit interne"):

@@ -1,43 +1,23 @@
 import { cn } from "cn";
 import { Trash2 } from "lucide-react";
-import { memo, startTransition, useEffect, useRef, useState } from "react";
-import Feuille from "@/components/cv/Feuille";
+import { useMemo, useState } from "react";
+import Miniature from "@/components/cv/Miniature";
 import { Outil } from "@/components/ui/champs";
 import type { CvDocument } from "@/lib/cv";
 import type { Style, Theme } from "@/lib/styles";
 import { THEMES } from "@/lib/themes";
 
-function useVisible() {
-  const zone = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!zone.current) return;
-    const observateur = new IntersectionObserver(([{ isIntersecting }]) => isIntersecting && startTransition(() => setVisible(true)), { rootMargin: "300px" });
-    observateur.observe(zone.current);
-    return () => observateur.disconnect();
-  }, []);
-  return { zone, visible };
-}
-
-const Miniature = memo(({ cv, style }: { cv: CvDocument; style: Style }) => <Feuille figee cv={{ ...cv, style }} />);
-
 type PropsVignette = { cv: CvDocument; theme: Theme; actif: boolean; choisir: (style: Style) => void; retirer?: () => void };
 
 function Vignette({ cv, theme: { nom, style }, actif, choisir, retirer }: PropsVignette) {
-  const { zone, visible } = useVisible();
+  const apercu = useMemo(() => ({ ...cv, style }), [cv, style]);
   return (
     <div className="group relative">
       <button type="button" aria-pressed={actif} onClick={() => choisir(style)} className="block w-full text-left">
-        <span
-          ref={zone}
-          inert
-          className={cn(
-            "block aspect-[210/240] overflow-hidden rounded-2xl bg-white ring-1 ring-trait transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-haute",
-            actif && "shadow-douce ring-3 ring-argile",
-          )}
-        >
-          {visible && <Miniature cv={cv} style={style} />}
-        </span>
+        <Miniature
+          cv={apercu}
+          className={cn("transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-haute", actif && "shadow-douce ring-3 ring-argile")}
+        />
         <span className={cn("mt-2 block px-1 text-sm", actif && "font-medium")}>{nom}</span>
       </button>
       {retirer && (

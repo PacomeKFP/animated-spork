@@ -3,6 +3,7 @@
 import json
 
 from serveur.consignes import TEXTE
+from serveur.documents import lister_textes
 from serveur.intitules import est_propre
 from serveur.moteur import repondre
 from serveur.schemas import Texte
@@ -36,6 +37,14 @@ def controler(offre, reponse, texte_cv):
     return textes | ({"titre_cv": intitule, "intitule": True} if est_propre(intitule, offre["titre"]) else {})
 
 
-def rediger(generer, offres, texte_cv, contenu):
-    reponses = repondre(generer, TEXTE, [presenter(offre, texte_cv, contenu) for offre in offres], Texte)
+def mesurer_profil(principal):
+    """Le profil adapté garde la longueur de celui du CV, pour que la mise en page ne bouge pas."""
+    profil = next((lister_textes(section) for section in principal["sections"] if section["id"] == "profil"), [])
+    mots = len(" ".join(profil).split()) if principal.get("propre") else 0
+    return f"{max(25, mots - 8)} à {mots + 4}" if mots > 20 else "45 à 75"
+
+
+def rediger(generer, offres, texte_cv, contenu, principal):
+    consigne = TEXTE.replace("{longueur}", mesurer_profil(principal))
+    reponses = repondre(generer, consigne, [presenter(offre, texte_cv, contenu) for offre in offres], Texte)
     return {offre["id"][:8]: controler(offre, reponse, texte_cv) for offre, reponse in zip(offres, reponses, strict=True) if reponse}

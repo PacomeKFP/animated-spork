@@ -1,6 +1,8 @@
 import { useMemo } from "react";
+import { adapter } from "@/lib/adapter";
+import { PRINCIPAL } from "@/lib/classeur";
 import { conserver } from "@/lib/conserver";
-import { type Cv, type CvDocument, composer, type Element, type Entete, type Section } from "@/lib/cv";
+import type { CvDocument, Element, Entete, Section } from "@/lib/cv";
 import { estStage, type Offre, type Profil } from "@/lib/donnees";
 import { consigner, type Etat, lirePile, voyager } from "@/lib/historique";
 import { ecrire, lireFiche, useFiche } from "@/lib/memoire";
@@ -16,8 +18,6 @@ export type Commun = {
 export type Recette = (cv: CvDocument) => void;
 export type Modifier = (recette: Recette) => void;
 
-const RIEN: Commun = {};
-
 export const nature = (offre: Offre): Contrat => (estStage(offre) ? "stage" : "emploi");
 
 export function dansSection(id: string, recette: (section: Section) => void): Recette {
@@ -32,10 +32,11 @@ export function deplacer<T>(liste: T[], rang: number, pas: number) {
   liste.splice(rang + pas, 0, ...liste.splice(rang, 1));
 }
 
-function fusionner(cv: CvDocument, commun: Commun, contrat: Contrat): CvDocument {
+function fusionner(cv: CvDocument, commun: Commun, contrat?: Contrat): CvDocument {
   const partagees = commun.sections ?? [];
-  const disponibilite = commun.disponibilite?.[contrat] ?? cv.entete.disponibilite;
+  const disponibilite = (contrat ? commun.disponibilite?.[contrat] : Object.values(commun.disponibilite ?? {})[0]) ?? cv.entete.disponibilite;
   return {
+    ...cv,
     entete: { ...cv.entete, ...commun.entete, disponibilite },
     style: commun.style ?? cv.style,
     sections: [
@@ -45,13 +46,12 @@ function fusionner(cv: CvDocument, commun: Commun, contrat: Contrat): CvDocument
   };
 }
 
-export function partager({ cle, offres }: Profil, morceau: Commun) {
-  const ancien = lireFiche(`commun-${cle}`, RIEN);
-  const sections = [...(ancien.sections ?? []).filter(({ id }) => !morceau.sections?.some((section) => section.id === id)), ...(morceau.sections ?? [])];
-  const disponibilite = { ...ancien.disponibilite, ...morceau.disponibilite };
-  ecrire(`commun-${cle}`, { ...ancien, ...morceau, sections, disponibilite });
+/** Reporte une partie d'un CV dans le CV principal et dans ceux que la personne a déjà retouchés. */
+export function partager({ principal, offres }: Profil, morceau: Commun) {
+  const base = lireFiche<Etat>(PRINCIPAL, null) ?? principal;
+  if (base) ecrire(PRINCIPAL, fusionner(base, morceau));
   for (const offre of offres) {
-    const garde = lireFiche<CvDocument | null>(`cv-${offre.id}`, null);
+    const garde = lireFiche<Etat>(`cv-${offre.id}`, null);
     if (garde) ecrire(`cv-${offre.id}`, fusionner(garde, morceau, nature(offre)));
   }
 }
@@ -83,11 +83,23 @@ export function useDocument(cle: string, propose: CvDocument) {
   };
 }
 
-export function useCv(profil: Profil, source: Cv, offre: Offre) {
-  const [commun] = useFiche(`commun-${profil.cle}`, RIEN);
-  const propose = useMemo(() => fusionner(composer(source, offre, profil.style), commun, nature(offre)), [source, offre, profil.style, commun]);
+const AUCUNE: Record<string, string> = {};
+
+/** CV d'une offre : adapté à partir du CV principal, ou d'un autre CV choisi comme base. */
+export function useCv(profil: Profil, principal: CvDocument, offre: Offre) {
+  const [bases, enregistrer] = useFiche("bases", AUCUNE);
+  const cle = bases[offre.id] ?? PRINCIPAL;
+  const [choisi] = useFiche<Etat>(cle, null);
+  const [retouche] = useFiche<Etat>(PRINCIPAL, null);
+  const source = choisi ?? retouche ?? principal;
+  const propose = useMemo(() => adapter(source, offre), [source, offre]);
   const edition = useDocument(`cv-${offre.id}`, propose);
-  return { ...edition, propose, contrat: nature(offre), themes: profil.themes, partager: (morceau: Commun) => partager(profil, morceau) };
+  const changerBase = (nouvelle: string) => {
+    enregistrer({ ...bases, [offre.id]: nouvelle });
+    edition.reinitialiser?.();
+  };
+  const partage = { contrat: nature(offre), themes: profil.themes, partager: (morceau: Commun) => partager(profil, morceau) };
+  return { ...edition, ...partage, propose, base: choisi ? cle : PRINCIPAL, changerBase };
 }
 
 export type Edition = ReturnType<typeof useDocument> & {

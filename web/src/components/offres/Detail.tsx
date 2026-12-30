@@ -6,13 +6,13 @@ import CvAdapte from "@/components/offres/CvAdapte";
 import Titre, { Actions, type Navigation } from "@/components/offres/Titre";
 import Onglets from "@/components/ui/onglets";
 import type { Offre, Profil } from "@/lib/donnees";
-import { usePreference } from "@/lib/preference";
 
 const ONGLETS = { affinite: "Affinité", cv: "CV adapté", annonce: "Annonce", contacts: "Contacts" };
 const VUES: Record<string, ComponentType<{ profil: Profil; offre: Offre }>> = { affinite: Affinite, cv: CvAdapte, annonce: Annonce, contacts: Contacts };
 
-export default function Detail({ profil, ...navigation }: Navigation & { profil: Profil }) {
-  const [vue, choisir] = usePreference("vue-offre", "affinite");
+type Props = Navigation & { profil: Profil; vue: string; choisir: (vue: string) => void };
+
+export default function Detail({ profil, vue, choisir, ...navigation }: Props) {
   const { offre } = navigation;
   const Vue = VUES[vue];
   return (

@@ -90,7 +90,7 @@ const DETAILS = {
 };
 
 export async function lireImage(fichier: File): Promise<{ style: Style; apercu: string; choix: Record<string, string[]> }> {
-  const { source, lettres } = await dessiner(fichier);
+  const source = await dessiner(fichier);
   const reduire = (l: number, h: number) => {
     const toile = Object.assign(document.createElement("canvas"), { width: l, height: h });
     const pinceau = toile.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
@@ -99,10 +99,10 @@ export async function lireImage(fichier: File): Promise<{ style: Style; apercu: 
     return { toile, pinceau };
   };
   const relever = (l: number, h: number): Points => ({ l, h, pixels: reduire(l, h).pinceau.getImageData(0, 0, l, h).data });
-  const style = { ...BASE, ...deviner(relever(L, H), relever(L * FIN, H * FIN)), ...lettres, modele: `perso-${crypto.randomUUID().slice(0, 8)}` };
+  const style = { ...BASE, ...deviner(relever(L, H), relever(L * FIN, H * FIN)), modele: `perso-${crypto.randomUUID().slice(0, 8)}` };
   return {
     style,
     apercu: reduire(L * 4, H * 4).toile.toDataURL("image/jpeg", 0.8),
-    choix: { ...(style.titres === "nu" ? { titres: valeurs("titres") } : {}), ...DETAILS, ...(lettres.police ? {} : { police: LETTRES, titrage: LETTRES }) },
+    choix: { ...(style.titres === "nu" ? { titres: valeurs("titres") } : {}), ...DETAILS, police: LETTRES, titrage: LETTRES },
   };
 }

@@ -4,6 +4,7 @@ import Attente from "@/components/Attente";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/lib/admin";
 import { lireImage } from "@/lib/image";
+import { reprendreCv } from "@/lib/importation";
 import { appeler } from "@/lib/session";
 import type { Style } from "@/lib/styles";
 import { useTravail } from "@/lib/travaux";
@@ -36,17 +37,25 @@ function Affiner({ lecture: { apercu, choix }, changer }: Props & { lecture: Lec
 
 let derniere: Lecture | null = null;
 
+/** Un modèle donne ses polices, tailles, marges et couleurs ; ses dessins restent dans son fichier. */
+const enTheme = ({ gabarit, ...style }: Style): Style => ({
+  ...style,
+  modele: `perso-${crypto.randomUUID().slice(0, 8)}`,
+  gabarit: gabarit && { ...gabarit, traces: undefined },
+});
+
 export default function DepuisImage(props: Props) {
   const [lecture, retenir] = useState(() => derniere);
   const { occupe, message, lancer } = useAction();
   const importer = (fichier?: File) =>
     fichier &&
     lancer(async () => {
-      const lu = await lireImage(fichier);
+      const modele = await reprendreCv(fichier);
+      const lu = modele ? null : await lireImage(fichier);
       derniere = lu;
       retenir(lu);
-      props.changer(lu.style);
-      return "";
+      props.changer(modele ? enTheme(modele.style) : (lu as Lecture).style);
+      return modele ? "Le style de ce PDF est repris à l'identique." : "";
     });
   return (
     <div className="space-y-3">

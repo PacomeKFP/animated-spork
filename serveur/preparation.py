@@ -3,9 +3,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from itertools import batched
 
-from serveur import catalogue
+from serveur import catalogue, personnes
 from serveur.annonces import annonce
-from serveur.dossier import constituer, ebaucher
+from serveur.dossier import ebaucher
 from serveur.espace import Espace
 from serveur.fiches import interroger, lire_annonces, presenter
 from serveur.plateformes import actives
@@ -28,9 +28,10 @@ class Preparation(Espace):
         with ThreadPoolExecutor(1) as equipe:
             equipe.submit(moyenne)
             self.catalogue = list(catalogue.lire(self.stockage.racine / "catalogue", self.catalogues))
-            if not self.contenu:
+            if self.reoriente:
                 mots = deviner_mots(self.lu["notions"], self.fiche["objectif"], [ligne["titre"] for ligne in self.catalogue]) if self.catalogue else []
-                self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10])
+                deja = {nom: valeur for nom, valeur in (self.contenu or {}).items() if nom in ("nom", "cv", "offres", "analyses", "contacts")}
+                self.contenu = ebaucher(self.fiche, self.lu, self.texte, mots or list(self.lu["notions"])[:10]) | deja
 
     def fouiller(self, maximum):
         """Annonces déjà lues en entier, classées sur leur contenu et sur les métiers visés."""
@@ -68,15 +69,16 @@ class Preparation(Espace):
     def derouler(self, collee):
         self.lire_cv()
         with ThreadPoolExecutor(1) as equipe:
-            promesse = equipe.submit(constituer, self.generer, self.texte, self.fiche, self.lu) if self.neuf else None
+            entiere, promesse = not self.reoriente, equipe.submit(self.constituer) if self.reoriente else None
             if collee:
                 self.ajouter([annonce(**collee)])
             else:
                 self.renoter()
-                self.chercher(self.maximum // 2 if self.neuf else self.maximum)
+                self.chercher(self.maximum if entiere else self.maximum // 2)
             self.structurer(promesse)
-        if self.neuf and not collee:
+        if not entiere and not collee:
             self.chercher(self.maximum - self.maximum // 2, "metiers")
+        personnes.confirmer(self.stockage, self.cle)
         self.ecrire_textes()
         self.enregistrer()
         self.suivre("pret", "Annonce ajoutée" if collee else f"{len(self.contenu['offres'])} offres, {self.lues} annonces parcourues")
@@ -91,6 +93,7 @@ def rediger_une(stockage, cle, generer, identifiant):
     court, textes = identifiant[:8], {}
     try:
         espace = Espace(stockage, cle, generer, 0)
-        textes = rediger(generer, [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant], espace.texte, espace.contenu)
+        offres = [offre for offre in espace.contenu["offres"] if offre["id"] == identifiant]
+        textes = rediger(generer, offres, espace.texte, espace.contenu, espace.principal())
     finally:
         terminer(stockage, cle, court, textes.get(court))

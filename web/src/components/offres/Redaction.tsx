@@ -13,7 +13,7 @@ const SUR_SITE = "Ouvre l'annonce sur son site pour adapter ton CV à ses missio
 const profilDe = ({ sections }: Edition["cv"]) => sections.find(({ id }) => id === "profil")?.elements[0]?.lignes[0];
 
 function Reprendre({ offre, edition }: { offre: Offre; edition: Edition }) {
-  if (!offre.redige || profilDe(edition.cv) === offre.profil) return null;
+  if (!offre.redige || !offre.profil || profilDe(edition.cv) === offre.profil) return null;
   const placer = () =>
     edition.modifier(({ entete, sections }) => {
       entete.titre = offre.titre_cv;

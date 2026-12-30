@@ -3,9 +3,10 @@ import { Dialog } from "radix-ui";
 import Editeur from "@/components/editeur/Editeur";
 import Exporter from "@/components/editeur/Exporter";
 import Page from "@/components/editeur/Page";
+import Origine from "@/components/offres/Origine";
 import Redaction from "@/components/offres/Redaction";
 import { Button } from "@/components/ui/button";
-import type { Cv } from "@/lib/cv";
+import type { CvDocument } from "@/lib/cv";
 import type { Offre, Profil } from "@/lib/donnees";
 import { useCv } from "@/lib/edition";
 
@@ -25,14 +26,14 @@ function Verifier({ vigilance }: Pick<Offre, "vigilance">) {
   );
 }
 
-function Adapte({ profil, source, offre }: { profil: Profil; source: Cv; offre: Offre }) {
-  const edition = useCv(profil, source, offre);
+function Adapte({ profil, principal, offre }: { profil: Profil; principal: CvDocument; offre: Offre }) {
+  const edition = useCv(profil, principal, offre);
   return (
     <Dialog.Root>
       <div className="mx-auto max-w-4xl space-y-4">
         <Redaction offre={offre} edition={edition} />
         <div className="flex flex-wrap items-center gap-2">
-          <p className="flex-1 basis-40 text-sm text-douce">Clique sur le CV pour le modifier</p>
+          <Origine edition={edition} principal={principal} offre={offre} />
           <Dialog.Trigger asChild>
             <Button genre="doux" taille="moyen">
               <Maximize2 /> Thème et rubriques
@@ -51,6 +52,6 @@ function Adapte({ profil, source, offre }: { profil: Profil; source: Cv; offre: 
 }
 
 export default function CvAdapte({ profil, offre }: { profil: Profil; offre: Offre }) {
-  if (profil.cv) return <Adapte profil={profil} source={profil.cv} offre={offre} />;
+  if (profil.principal) return <Adapte profil={profil} principal={profil.principal} offre={offre} />;
   return <p className="rounded-3xl bg-voile p-5 text-douce">Ton CV s'affichera ici dès qu'il sera prêt.</p>;
 }

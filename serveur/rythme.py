@@ -2,7 +2,7 @@
 
 import time
 
-from serveur.personnes import attendre
+from serveur.personnes import ACCUEIL, attendre
 
 JOUR = 86_400
 JOURS = {"jamais": 0, "quotidien": 1, "triple": 3, "hebdomadaire": 7}
@@ -17,6 +17,11 @@ def lire_rythme(stockage):
 def libre(stockage, cle):
     etat = stockage.lire("personnes", cle, "etat")
     return bool(etat) and etat["etape"] in ("pret", "erreur")
+
+
+def disponible(stockage, cle):
+    """Libre, ou pas encore commencé."""
+    return stockage.lire("personnes", cle, "etat")["etape"] in ("pret", "erreur", ACCUEIL)
 
 
 def derniere(stockage, cle):

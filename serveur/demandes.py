@@ -34,10 +34,52 @@ class Image(BaseModel):
     choix: Choix
 
 
-class Apparence(BaseModel):
+Court = Annotated[str, Field(max_length=2_000)]
+Long = Annotated[str, Field(max_length=6_000)]
+
+
+class Etape(BaseModel, extra="allow"):
+    id: str = Field(pattern=r"^[\w-]{1,80}$")
+    titre: Court = ""
+    lieu: Court = ""
+    dates: Court = ""
+    lignes: list[Long] = Field([], max_length=60)
+
+
+class Section(BaseModel, extra="allow"):
+    id: str = Field(pattern=r"^[\w-]{1,80}$")
+    titre: Court = ""
+    forme: Literal["texte", "liste", "notions", "parcours"]
+    place: Literal["corps", "cote", "large", "libre"]
+    visible: bool = True
+    elements: list[Etape] = Field(max_length=60)
+
+
+class Entete(BaseModel, extra="allow"):
+    titre: Court = ""
+    nom: Court = ""
+    disponibilite: Court = ""
+    coordonnees: list[Court] = Field([], max_length=30)
+    photo: str = Field("", max_length=4_000_000)
+
+
+class Document(BaseModel, extra="allow"):
+    """Un CV tel que l'éditeur l'écrit."""
+
+    entete: Entete
+    sections: list[Section] = Field(max_length=40)
     style: Style
-    apercu: Apercu
-    choix: Choix
+
+
+class Recit(BaseModel):
+    texte: str = Field(min_length=1, max_length=60_000)
+    origine: Literal["ecrit", "dicte"] = "ecrit"
+
+
+class Fait(BaseModel):
+    theme: Literal["identite", "situation", "recherche", "motivations", "experience", "formation", "competences", "langues", "preferences", "autre"]
+    nom: str = Field(min_length=1, max_length=80)
+    valeur: str = Field(min_length=1, max_length=1_000)
 
 
 class Ia(BaseModel):

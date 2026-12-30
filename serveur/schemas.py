@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from serveur.demandes import Fait
+
 
 def liste(contenu, minimum, maximum):
     return Annotated[list[contenu], Field(min_length=minimum, max_length=maximum)]
@@ -80,6 +82,10 @@ class Profils(BaseModel):
 
 class Intitules(BaseModel):
     intitules: liste(str, 1, 15)
+
+
+class Faits(BaseModel):
+    faits: liste(Fait, 0, 40)
 
 
 class Texte(BaseModel):

@@ -4,63 +4,41 @@ import App from "@/App";
 import Dunes from "@/components/Dunes";
 import Marque from "@/components/Marque";
 import Progression from "@/components/Progression";
+import Depart from "@/components/parcours/Depart";
 import { type Etat, enCours } from "@/lib/admin";
-import { construire, type Espace, estEnCours, type Profil } from "@/lib/donnees";
-import { synchroniser } from "@/lib/nuage";
-import { appeler, JETON, relire } from "@/lib/session";
+import { construire, type Espace, type Profil } from "@/lib/donnees";
+import { suivreEspace } from "@/lib/espace";
+import { JETON } from "@/lib/session";
 
-type Vue = { profil?: Profil; etat?: Etat; titre: string; detail: string };
+type Vue = { profil?: Profil; etat?: Etat; objectif?: string; titre: string; detail: string };
 
-const RYTHME = 2500;
 const SANS_LIEN = { titre: "Lien personnel nécessaire", detail: "Ouvre l'application avec le lien complet qui t'a été envoyé." };
 
 function decrire(espace: Espace): Vue {
-  const { etat, contenu } = espace;
+  const { etat, contenu, objectif } = espace;
   const profil = contenu?.offres.length ? construire(espace, contenu) : undefined;
+  if (etat.etape === "accueil")
+    return { etat, objectif, titre: "Bienvenue", detail: "Parle de toi et de ce que tu cherches : tes offres et ton CV partiront de là." };
   if (enCours(etat)) return { profil, etat, titre: "Ton espace se prépare", detail: "Les premières offres arrivent." };
-  if (etat.etape === "erreur") return { profil, etat, titre: "Préparation interrompue", detail: "Préviens la personne qui t'a envoyé ce lien." };
-  return { profil, etat, titre: `Bonjour ${contenu?.nom ?? ""}`, detail: "Aucune offre ne correspond pour le moment." };
-}
-
-type Pouls = Pick<Espace, "etat" | "textes">;
-const empreinte = ({ etat, textes }: Pouls) => JSON.stringify([etat.date, textes]);
-const occupe = ({ etat, textes }: Pouls) => enCours(etat) || Object.values(textes).some(estEnCours);
-
-function suivreEspace(montrer: (vue: Vue) => void) {
-  let connue = "";
-  let rythme = 0;
-  const refuser = ({ message }: Error) => {
-    if (connue) attendre();
-    else montrer({ titre: "Accès impossible", detail: message });
-  };
-  const attendre = () => {
-    clearTimeout(rythme);
-    rythme = window.setTimeout(prendre, RYTHME);
-  };
-  const recevoir = (espace: Espace) => {
-    if (!connue) synchroniser(espace.cle, espace.notes);
-    connue = empreinte(espace);
-    montrer(decrire(espace));
-    if (occupe(espace)) attendre();
-  };
-  const lire = () => appeler<Espace>("/api/moi").then(recevoir, refuser);
-  const prendre = () => appeler<Pouls>("/api/moi/etat").then((pouls) => (empreinte(pouls) === connue ? attendre() : lire()), refuser);
-  lire();
-  const arreter = relire(lire);
-  return () => {
-    clearTimeout(rythme);
-    arreter();
-  };
+  if (etat.etape === "erreur")
+    return { profil, etat, objectif, titre: "Préparation interrompue", detail: "Relance-la ici, ou préviens la personne qui t'a envoyé ce lien." };
+  return { profil, etat, objectif, titre: `Bonjour ${contenu?.nom ?? ""}`, detail: "Aucune offre ne correspond pour le moment. Élargis ta recherche." };
 }
 
 function useEspace() {
   const [vue, setVue] = useState<Vue>(JETON ? { titre: "", detail: "" } : SANS_LIEN);
-  useEffect(() => (JETON ? suivreEspace(setVue) : undefined), []);
+  useEffect(() => {
+    if (!JETON) return;
+    return suivreEspace(
+      (espace) => setVue(decrire(espace)),
+      (detail) => setVue({ titre: "Accès impossible", detail }),
+    );
+  }, []);
   return vue;
 }
 
 export default function Ouverture() {
-  const { profil, etat, titre, detail } = useEspace();
+  const { profil, etat, objectif, titre, detail } = useEspace();
   if (profil && etat)
     return (
       <Tooltip.Provider delayDuration={250}>
@@ -77,6 +55,14 @@ export default function Ouverture() {
           <p className="mt-1 text-douce">{detail}</p>
         </div>
         {etat && enCours(etat) && <Progression etat={etat} className="bg-voile/60" />}
+        {objectif !== undefined && (
+          <Depart
+            objectif={objectif}
+            nom="Ton parcours et ta recherche"
+            aide="Écris ou dicte, en français ou en anglais. Un CV aide, sans être obligatoire."
+            action="Trouver mes offres"
+          />
+        )}
       </div>
     </main>
   );

@@ -1,0 +1,53 @@
+"""CV principal d'une personne : tous les CV de ses offres partent de lui."""
+
+import secrets
+import time
+
+from serveur.documents import adapter, composer
+from serveur.notes import lire_note, poser_note
+
+PRINCIPAL = "cv-base"
+RANGES = "mes-cv"
+
+
+def ranger_cv(stockage, cle, document, nom):
+    """Range un CV dans « Mes CV »."""
+    note = f"cv-libre-{secrets.token_hex(4)}"
+    poser_note(stockage, cle, note, document)
+    poser_note(stockage, cle, RANGES, [*(lire_note(stockage, cle, RANGES) or []), {"cle": note, "nom": nom, "date": int(time.time() * 1000)}])
+    return note
+
+
+def installer(stockage, cle, document):
+    """Nouveau CV principal, ou aucun quand il reste à composer ; l'ancien rejoint « Mes CV »."""
+    if ancien := lire_principal(stockage, cle, stockage.lire("personnes", cle, "contenu")):
+        ranger_cv(stockage, cle, ancien, "Ancien CV principal")
+        poser_note(stockage, cle, PRINCIPAL, None)
+    if document:
+        stockage.ecrire("personnes", cle, "importe", valeur=document)
+    else:
+        stockage.supprimer("personnes", cle, "importe")
+
+
+def proposer(stockage, cle, contenu):
+    """CV importé ou, à défaut, composé à partir des textes de la personne."""
+    if importe := stockage.lire("personnes", cle, "importe"):
+        return importe
+    if not contenu or not contenu["cv"]:
+        return None
+    style = stockage.lire("personnes", cle, "apparence", defaut={}).get("style", {})
+    return composer(contenu["cv"], contenu["recherche"]["contrats"]) | {"style": style}
+
+
+def lire_principal(stockage, cle, contenu):
+    """CV principal avec les retouches de la personne."""
+    return lire_note(stockage, cle, PRINCIPAL) or proposer(stockage, cle, contenu)
+
+
+def lire_cv_offre(stockage, cle, contenu, identifiant):
+    """CV d'une offre : celui que la personne a retouché, sinon son CV de base adapté."""
+    if retouche := lire_note(stockage, cle, f"cv-{identifiant}"):
+        return retouche
+    base = lire_note(stockage, cle, (lire_note(stockage, cle, "bases") or {}).get(identifiant, PRINCIPAL)) or lire_note(stockage, cle, PRINCIPAL)
+    offre = next(offre for offre in contenu["offres"] if offre["id"] == identifiant)
+    return adapter(base or proposer(stockage, cle, contenu), offre | contenu["analyses"][identifiant[:8]])

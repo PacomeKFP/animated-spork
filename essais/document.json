@@ -1,0 +1,124 @@
+{
+ "document": {
+  "propre": true,
+  "entete": {
+   "titre": "Auditrice",
+   "nom": "Awa Diop",
+   "disponibilite": "Stage dès mars",
+   "coordonnees": [
+    "Paris"
+   ],
+   "photo": "",
+   "disponibilites": {
+    "stage": "Stage dès mars",
+    "emploi": "Disponible en septembre"
+   }
+  },
+  "sections": [
+   {
+    "id": "profil",
+    "titre": "Profil",
+    "forme": "texte",
+    "place": "corps",
+    "visible": true,
+    "elements": [
+     {
+      "id": "profil-0",
+      "titre": "",
+      "lieu": "",
+      "dates": "",
+      "lignes": [
+       "Mon profil."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "experiences",
+    "titre": "<b>Expériences</b>",
+    "forme": "parcours",
+    "place": "corps",
+    "visible": true,
+    "elements": [
+     {
+      "id": "experiences-0",
+      "titre": "Auditrice",
+      "lieu": "Exemple",
+      "dates": "2025",
+      "lignes": [
+       "\tContexte de la mission.",
+       "Rapports pour la direction.",
+       "Audit interne de 12 processus."
+      ]
+     }
+    ]
+   },
+   {
+    "id": "competences",
+    "titre": "Compétences",
+    "forme": "notions",
+    "place": "cote",
+    "visible": true,
+    "elements": [
+     {
+      "id": "competences-0",
+      "titre": "Langages",
+      "lieu": "",
+      "dates": "",
+      "lignes": [
+       "SQL"
+      ]
+     },
+     {
+      "id": "competences-1",
+      "titre": "Audit",
+      "lieu": "",
+      "dates": "",
+      "lignes": [
+       "Risques"
+      ]
+     }
+    ]
+   }
+  ],
+  "style": {
+   "modele": "cv-importe"
+  }
+ },
+ "analyse": {
+  "titre_cv": "Contrôle interne",
+  "profil": "Profil écrit pour cette offre.",
+  "redige": true,
+  "ordre": {
+   "experiences.experiences-0": [
+    1,
+    0
+   ],
+   "competences": [
+    1,
+    0
+   ],
+   "formation": [
+    1,
+    0
+   ]
+  },
+  "contrat": "CDI"
+ },
+ "attendu": {
+  "titre": "Contrôle interne",
+  "profil": [
+   "Profil écrit pour cette offre."
+  ],
+  "lignes": [
+   "\tContexte de la mission.",
+   "Audit interne de 12 processus.",
+   "Rapports pour la direction."
+  ],
+  "competences": [
+   "Audit",
+   "Langages"
+  ],
+  "disponibilite": "Disponible en septembre"
+ }
+}

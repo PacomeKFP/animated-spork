@@ -1,8 +1,8 @@
 import type { Etat } from "@/lib/admin";
-import { themeImporte } from "@/lib/apparence";
-import type { Cv } from "@/lib/cv";
+import type { CvDocument } from "@/lib/cv";
 import type { Fiche } from "@/lib/memoire";
 import type { Style, Theme } from "@/lib/styles";
+import { completer as completerStyle } from "@/lib/themes";
 
 type Annonce = {
   id: string;
@@ -31,7 +31,6 @@ type Analyse = {
   famille: string;
   titre_cv: string;
   profil: string;
-  cles: string[];
   forces: string[];
   vigilance: string[];
   presents: string[];
@@ -43,8 +42,25 @@ type Analyse = {
 
 export type Contact = { nom: string; role: string; type: "recrutement" | "equipe" | "stage"; lien: string };
 export type Offre = Annonce & Analyse & { tache?: Tache; score: number; joursRestants: number; contacts: Contact[] };
-export type Profil = { cle: string; nom: string; quete: string; cv: Cv | null; offres: Offre[]; themes: Theme[]; style: Style | null; derniere: number };
-export type Contenu = Omit<Profil, "cle" | "offres" | "themes" | "style" | "derniere"> & {
+export type Fait = { theme: string; nom: string; valeur: string };
+export type Recit = { id: string; texte: string; origine: "ecrit" | "dicte" | "agent"; date: number; etape: "lecture" | "pret" | "echec"; faits: Fait[] };
+export type Profil = {
+  cle: string;
+  nom: string;
+  quete: string;
+  objectif: string;
+  metiers: Record<string, string>;
+  /** CV dont partent ceux des offres, avant les retouches de la personne. */
+  principal: CvDocument | null;
+  recits: Recit[];
+  offres: Offre[];
+  themes: Theme[];
+  derniere: number;
+};
+export type Contenu = {
+  nom: string;
+  quete: string;
+  cv: { familles: Record<string, { nom: string }> } | null;
   offres: Annonce[];
   analyses: Record<string, Analyse>;
   contacts: Record<string, Contact[]>;
@@ -98,17 +114,27 @@ export type Espace = {
   contenu: Contenu | null;
   notes: Record<string, Fiche>;
   themes: Theme[];
-  style: Style | null;
+  principal: (Omit<CvDocument, "style"> & { style: Partial<Style> }) | null;
+  recits: Recit[];
+  objectif: string;
   textes: Record<string, Tache>;
+  lectures: string[];
 };
 
-export function construire({ cle, themes, style, textes, etat }: Espace, { nom, quete, cv, offres, analyses, contacts }: Contenu): Profil {
+const importeDe = ({ principal }: Espace, style?: Style): Theme[] =>
+  style && principal?.propre ? [{ cle: "cv-importe", nom: "CV importé", genre: "CV importé", style }] : [];
+
+export function construire(espace: Espace, { nom, quete, cv, offres, analyses, contacts }: Contenu): Profil {
+  const { cle, themes, textes, etat, objectif, recits, principal: recu } = espace;
+  const principal = recu && { ...recu, style: completerStyle(recu.style) };
   const completes = offres.flatMap((annonce) => {
     const court = annonce.id.slice(0, 8);
     return analyses[court] ? [completer(annonce, analyses[court], contacts, textes[court])] : [];
   });
-  const proposes = [...themeImporte(style), ...themes.map((theme) => ({ ...theme, genre: "Partagés" }))];
-  return { cle, nom, quete, cv, themes: proposes, style, derniere: etat.depuis ?? 0, offres: completes.sort((a, b) => b.score - a.score) };
+  const proposes = [...importeDe(espace, principal?.style), ...themes.map((theme) => ({ ...theme, genre: "Partagés" }))];
+  const metiers = Object.fromEntries(Object.entries(cv?.familles ?? {}).map(([famille, metier]) => [famille, metier.nom]));
+  const commun = { cle, nom, quete, objectif, metiers, principal, recits, themes: proposes, derniere: etat.depuis ?? 0 };
+  return { ...commun, offres: completes.sort((a, b) => b.score - a.score) };
 }
 
 const DELAI = 900;
